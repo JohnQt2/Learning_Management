@@ -24,3 +24,11 @@ ApplicationServices sử dụng trực tiếp DbContext thông qua Infrastructur
 
 Backend tests gồm service smoke, security/provider transport fixtures, HTTP WebApplicationFactory và hosting config. Python stdlib kiểm tra schema legacy. FE Node tests kiểm API/session/helpers và Vite build. Các phép này không thay thế UI browser/live Gemini/SQL Server acceptance; trạng thái ở [VERIFICATION](VERIFICATION.md).
 
+
+## Cập nhật tháng 11/2026
+
+- Thêm project `LMS.Constants` (không phụ thuộc project nào): `Roles`, `QuestionStatus`, `QuizStatus`, `AttemptStatus`, `LearningRules`. Domain, ApplicationServices và API tham chiếu; giá trị chuỗi lưu trong DB không đổi nên không có migration.
+- Mỗi module ApplicationServices có `Abstracts/I{Module}Service`, `Dtos`, `Implements`. Controller chỉ nhận interface. `LMS.Core.API/Configuration/ServiceRegistration.cs` đăng ký mọi `*Service` trong namespace `...Implements` theo lớp và theo interface cùng tên.
+- `Program.cs` chỉ còn pipeline; cấu hình tách thành `Configuration/` (CorsSetup, DatabaseSetup, JwtSetup, AiClientSetup, RateLimitSetup, SwaggerSetup). Kiểm tra phiên JWT gọi `IAuthService.IsSessionValidAsync`.
+- Quy tắc gợi ý ôn tập (ngưỡng 60%, tối đa 2 học liệu/Topic) nằm ở `ResultModule/Implements/RecommendationPolicy`, QuizService và ResultService cùng gọi.
+- Nghiệp vụ bổ sung: Quiz `Closed`, Question `Rejected`, `ExpectedRevision` khi lưu/phát hành Quiz, sửa thông tin học liệu, gỡ sinh viên khỏi khóa học, Admin đặt lại mật khẩu tạm. Vẫn không có API xóa cứng dữ liệu nghiệp vụ.
