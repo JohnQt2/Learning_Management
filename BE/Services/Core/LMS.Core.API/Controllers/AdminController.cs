@@ -1,15 +1,16 @@
 using LMS.CoreApplicationServices.AdminModule.Dtos;
-using LMS.CoreApplicationServices.AdminModule.Implements;
+using LMS.Constants;
+using LMS.CoreApplicationServices.AdminModule.Abstracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 namespace LMS.Core.API.Controllers;
 [ApiController]
 [Route("api/admin/users")]
-[Authorize(Roles = "Admin")]
+[Authorize(Roles = Roles.Admin)]
 public sealed class AdminController : ControllerBase
 {
-    private readonly AdminService _service;
-    public AdminController(AdminService service) => _service = service;
+    private readonly IAdminService _service;
+    public AdminController(IAdminService service) => _service = service;
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] int page = 1, [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null, [FromQuery] string? role = null, [FromQuery] bool? isLocked = null, CancellationToken ct = default)

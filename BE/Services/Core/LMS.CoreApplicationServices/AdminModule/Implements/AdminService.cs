@@ -1,12 +1,14 @@
 using LMS.Core.Infrastructure.Persistence;
 using LMS.Core.Domain.Entities;
 using Microsoft.AspNetCore.Identity;
+using LMS.Constants;
+using LMS.CoreApplicationServices.AdminModule.Abstracts;
 using LMS.CoreApplicationServices.AdminModule.Dtos;
 using LMS.CoreApplicationServices.Common;
 using Microsoft.EntityFrameworkCore;
 
 namespace LMS.CoreApplicationServices.AdminModule.Implements;
-public sealed class AdminService
+public sealed class AdminService : IAdminService
 {
     private readonly LmsDbContext _db;
     private readonly IPasswordHasher<User> _hasher;
@@ -20,7 +22,7 @@ public sealed class AdminService
         var term = search?.Trim().ToLowerInvariant() ?? "";
         if (term.Length > 150) throw new AppException(400, "Từ khóa tìm kiếm tối đa 150 ký tự");
         role = role?.Trim();
-        if (!string.IsNullOrEmpty(role) && role is not ("Admin" or "Lecturer" or "Student"))
+        if (!string.IsNullOrEmpty(role) && !Roles.IsValid(role))
             throw new AppException(400, "Vai trò phải là Admin, Lecturer hoặc Student");
         IQueryable<User> query = _db.Users.AsNoTracking();
         if (term.Length > 0) query = query.Where(u => u.Username.ToLower().Contains(term) ||
@@ -58,7 +60,7 @@ public sealed class AdminService
         if (await _db.Users.AnyAsync(u => u.Username == username, ct))
             throw new AppException(409, "Username đã tồn tại");
         var email = ProfileValidation.NormalizeEmail(request.Email);
-        var u = new User { Username = username, FullName = name, Role = "Lecturer", Email = email };
+        var u = new User { Username = username, FullName = name, Role = Roles.Lecturer, Email = email };
         u.PasswordHash = _hasher.HashPassword(u, request.Password);
         _db.Users.Add(u);
         try { await _db.SaveChangesAsync(ct); }
