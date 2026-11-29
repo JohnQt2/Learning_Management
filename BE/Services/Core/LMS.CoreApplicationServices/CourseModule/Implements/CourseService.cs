@@ -1,3 +1,4 @@
+using LMS.Constants;
 using System.Security.Cryptography;
 using LMS.Core.Domain.Entities;
 using LMS.Core.Infrastructure.Persistence;
@@ -16,18 +17,18 @@ public sealed class CourseService : ICourseService
     public async Task<List<CourseDto>> ListAsync(int userId, string role, CancellationToken ct)
     {
         IQueryable<Course> courses = _db.Courses.AsNoTracking();
-        if (role == "Lecturer") courses = courses.Where(x => x.LecturerId == userId);
-        else if (role == "Student") courses = courses.Where(x => _db.Enrollments.Any(e => e.CourseId == x.Id && e.StudentId == userId));
-        else if (role != "Admin") throw new AppException(403, "Không có quyền truy cập");
+        if (role == Roles.Lecturer) courses = courses.Where(x => x.LecturerId == userId);
+        else if (role == Roles.Student) courses = courses.Where(x => _db.Enrollments.Any(e => e.CourseId == x.Id && e.StudentId == userId));
+        else if (role != Roles.Admin) throw new AppException(403, "Không có quyền truy cập");
         return await courses.OrderByDescending(c => c.Id).Select(c => new CourseDto(c.Id, c.Code, c.Title,
-            c.Description, role == "Lecturer" && c.LecturerId == userId ? c.JoinCode : null,
+            c.Description, role == Roles.Lecturer && c.LecturerId == userId ? c.JoinCode : null,
             c.LecturerId, _db.Enrollments.Count(e => e.CourseId == c.Id))).ToListAsync(ct);
     }
     public async Task<CourseDto> GetAsync(int courseId, int userId, string role, CancellationToken ct)
     {
         await RequireMemberAsync(courseId, userId, role, ct);
         var course = await _db.Courses.AsNoTracking().SingleAsync(c => c.Id == courseId, ct);
-        return Map(course, role == "Lecturer" && course.LecturerId == userId,
+        return Map(course, role == Roles.Lecturer && course.LecturerId == userId,
             await _db.Enrollments.CountAsync(e => e.CourseId == courseId, ct));
     }
     public async Task<CourseDto> CreateAsync(int lecturerId, CourseCreateRequest request, CancellationToken ct)
@@ -67,13 +68,13 @@ public sealed class CourseService : ICourseService
     public async Task<List<EnrollmentStudentDto>> StudentsAsync(int lecturerId, int courseId, CancellationToken ct)
     {
         await RequireOwnerAsync(courseId, lecturerId, ct);
-        var published = await _db.Quizzes.CountAsync(q => q.CourseId == courseId && q.Status == "Published", ct);
+        var published = await _db.Quizzes.CountAsync(q => q.CourseId == courseId && q.Status == QuizStatus.Published, ct);
         var enrollments = await _db.Enrollments.AsNoTracking().Where(x => x.CourseId == courseId)
             .OrderBy(x => x.Student.Username)
             .Select(x => new { x.StudentId, x.Student.Username, x.Student.FullName, x.EnrolledAt, x.Student.Email, x.Student.IsLocked })
             .ToListAsync(ct);
         var attempts = await _db.QuizAttempts.AsNoTracking().Where(a => a.Quiz.CourseId == courseId &&
-                a.Quiz.Status == "Published" && a.Status == "Submitted")
+                a.Quiz.Status == QuizStatus.Published && a.Status == AttemptStatus.Submitted)
             .Select(a => new { a.StudentId, a.QuizId, a.Score }).ToListAsync(ct);
         var byStudent = attempts.ToLookup(a => a.StudentId);
         return enrollments.Select(e =>
@@ -120,9 +121,9 @@ public sealed class CourseService : ICourseService
     public async Task RequireMemberAsync(int courseId, int userId, string role, CancellationToken ct)
     {
         if (!await _db.Courses.AnyAsync(c => c.Id == courseId, ct)) throw new AppException(404, "Không tìm thấy Course");
-        if (role == "Admin") return;
-        if (role == "Lecturer") { await RequireOwnerAsync(courseId, userId, ct); return; }
-        if (role == "Student" && await _db.Enrollments.AnyAsync(x => x.CourseId == courseId && x.StudentId == userId, ct)) return;
+        if (role == Roles.Admin) return;
+        if (role == Roles.Lecturer) { await RequireOwnerAsync(courseId, userId, ct); return; }
+        if (role == Roles.Student && await _db.Enrollments.AnyAsync(x => x.CourseId == courseId && x.StudentId == userId, ct)) return;
         throw new AppException(403, "Chưa ghi danh hoặc không đủ quyền");
     }
     public async Task<List<TopicDto>> ListTopicsAsync(int courseId, int userId, string role, CancellationToken ct)
