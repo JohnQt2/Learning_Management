@@ -8,7 +8,7 @@ JSON dùng camelCase; request JSON gửi `Content-Type: application/json`. Endpo
 
 `Owner` là Lecturer sở hữu Course liên quan. `Member` là Student đang ghi danh, Lecturer sở hữu hoặc Admin. Quyền được kiểm tra ở Backend. Đăng ký công khai luôn tạo Student; Admin chỉ có endpoint tạo Lecturer, không có API đổi role/tạo Admin.
 
-Response không chứa password hash, SecurityVersion, key AI/JWT, physical storage path hoặc Quiz revision. Date/time là UTC theo nghiệp vụ; dữ liệu legacy không biết ngày tạo/upload trả null. Frontend chuẩn hóa timestamp do provider trả thiếu timezone thành UTC.
+Response không chứa password hash, SecurityVersion, key AI/JWT, physical storage path. Quiz trả `revision` để client gửi lại khi lưu/phát hành (chống ghi đè giữa hai cửa sổ). Date/time là UTC theo nghiệp vụ; dữ liệu legacy không biết ngày tạo/upload trả null. Frontend chuẩn hóa timestamp do provider trả thiếu timezone thành UTC.
 
 Phần lớn danh sách trả mảng; Admin users trả envelope phân trang. Không tự áp dụng phân trang/query filter của Admin vào endpoint khác.
 
@@ -250,6 +250,26 @@ quizStatistics liệt kê Published, đếm Student đã nộp khác nhau; avera
 | PATCH | `/api/admin/users/{id}/lock` | 200 `{isLocked:true}` → UserDto |
 
 Các endpoint trên chỉ Admin. search tìm username/fullName/email, tối đa 150 ký tự; role Admin/Lecturer/Student; isLocked bool; lọc trước phân trang, pageSize tối đa 100. UserDto có id, username, fullName, role, isLocked, email?, createdAt?. Admin không tự khóa tài khoản mình. Tạo Lecturer trả UserDto, không trả token.
+
+## Bổ sung tháng 11/2026
+
+Các endpoint mới; request/response cũ không đổi, chỉ thêm trường tùy chọn.
+
+| Method | Endpoint | Quyền | Thành công / contract |
+|---|---|---|---|
+| PUT | `/api/materials/{id}` | Owner | 200: `{title,topicId}` → MaterialDto; tiêu đề 1–180 ký tự, Topic cùng Course; tệp gốc và văn bản trích xuất giữ nguyên |
+| POST | `/api/questions/{id}/reject` | Owner | 200: QuestionDto `status:"Rejected"`; chỉ câu Draft, 409 nếu đã Approved/Rejected |
+| POST | `/api/quizzes/{id}/close` | Owner | 200: QuizDto `status:"Closed"`; chỉ Quiz Published; không nhận bài nộp mới, điểm và thống kê giữ nguyên |
+| DELETE | `/api/courses/{id}/students/{studentId}` | Owner | 204; xóa ghi danh, giữ Attempt; 404 nếu sinh viên không trong khóa học |
+| POST | `/api/admin/users/{id}/reset-password` | Admin | 200: `{userId,username,temporaryPassword}`; mật khẩu tạm 12 ký tự, tăng SecurityVersion; 400 nếu tự đặt lại cho chính mình |
+
+Thay đổi contract:
+
+- QuizDto và authoring trả thêm `revision`. `PUT /api/quizzes/{id}` và `POST /api/quizzes/{id}/publish` nhận thêm `expectedRevision` (tùy chọn); khác giá trị hiện tại thì 409. Không gửi thì giữ hành vi cũ.
+- Student thấy Quiz `Closed` trong danh sách để xem kết quả; `GET /api/quizzes/{id}` và submit trên Quiz đã đóng trả 409.
+- Câu `Rejected` không sửa, duyệt hay chọn vào Quiz được (400/409).
+- Tiến độ, dashboard và thống kê tính Quiz `Published` và `Closed`.
+- Swagger (Development) có nút Authorize: dán `accessToken` từ login.
 
 ## HTTP errors
 

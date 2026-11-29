@@ -164,3 +164,15 @@ Giới hạn mặc định: auth 30 request/phút/IP, sinh AI 6 request/phút/us
 Chạy [bộ kiểm thử](README.md#kiểm-thử), readiness, đăng nhập từng role, kiểm tra download/auth và toàn bộ luồng Course → Draft → Approve → Publish → Submit → Result trên môi trường mục tiêu. Dùng [biên bản kiểm chứng](docs/VERIFICATION.md) để phân biệt offline, live Gemini và các môi trường chưa đạt.
 
 Khi gửi source, loại `.env`/`FE/.env.local`, key/certificate riêng, DB/WAL/SHM, Uploads người dùng, backups, logs/artifacts, `bin/obj`, `node_modules` và `dist`. Giữ `.env.example`, source, lockfiles, migrations, scripts và tài liệu. Chuyển dữ liệu thực bằng quy trình riêng nếu người nhận cần; không gộp secret vào gói source.
+
+## Chạy bằng Docker Compose
+
+Cần Docker Desktop. Tạo `.env` ở gốc repo với `MSSQL_SA_PASSWORD` (đủ mạnh theo yêu cầu SQL Server) và `JWT_KEY` (ít nhất 32 ký tự ngẫu nhiên); tùy chọn `LMS_ADMIN_USERNAME`, `LMS_ADMIN_PASSWORD` để tạo Admin đầu tiên.
+
+```powershell
+docker compose --profile app up -d --build
+```
+
+Thứ tự khởi động: `sqlserver` (chờ healthcheck) → `migrate` (chạy `--migrate-only` rồi thoát) → `api` (cổng 8080) → `frontend` (nginx, cổng 8081). Mở `http://localhost:8081`. Uploads lưu ở volume `lms_uploads`, dữ liệu SQL Server ở `lms_sql_data`.
+
+Chỉ cần SQL Server cho phát triển local thì vẫn dùng `docker compose up -d sqlserver` như trước. Compose chạy HTTP nội bộ (`Security__RequireHttps=false`); triển khai thật cần reverse proxy HTTPS và đổi `Cors__AllowedOrigins__0`, `VITE_API_BASE` theo tên miền.
