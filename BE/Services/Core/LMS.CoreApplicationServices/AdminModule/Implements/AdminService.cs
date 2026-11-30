@@ -4,9 +4,12 @@ using Microsoft.AspNetCore.Identity;
 using LMS.CoreApplicationServices.AdminModule.Dtos;
 using LMS.CoreApplicationServices.Common;
 using Microsoft.EntityFrameworkCore;
+using LMS.Constants;
+using LMS.CoreApplicationServices.AdminModule.Abstracts;
+using System.Security.Cryptography;
 
 namespace LMS.CoreApplicationServices.AdminModule.Implements;
-public sealed class AdminService
+public sealed class AdminService : IAdminService
 {
     private readonly LmsDbContext _db;
     private readonly IPasswordHasher<User> _hasher;
@@ -20,7 +23,7 @@ public sealed class AdminService
         var term = search?.Trim().ToLowerInvariant() ?? "";
         if (term.Length > 150) throw new AppException(400, "Từ khóa tìm kiếm tối đa 150 ký tự");
         role = role?.Trim();
-        if (!string.IsNullOrEmpty(role) && role is not ("Admin" or "Lecturer" or "Student"))
+        if (!string.IsNullOrEmpty(role) && !Roles.IsValid(role))
             throw new AppException(400, "Vai trò phải là Admin, Lecturer hoặc Student");
         IQueryable<User> query = _db.Users.AsNoTracking();
         if (term.Length > 0) query = query.Where(u => u.Username.ToLower().Contains(term) ||
@@ -58,7 +61,7 @@ public sealed class AdminService
         if (await _db.Users.AnyAsync(u => u.Username == username, ct))
             throw new AppException(409, "Username đã tồn tại");
         var email = ProfileValidation.NormalizeEmail(request.Email);
-        var u = new User { Username = username, FullName = name, Role = "Lecturer", Email = email };
+        var u = new User { Username = username, FullName = name, Role = Roles.Lecturer, Email = email };
         u.PasswordHash = _hasher.HashPassword(u, request.Password);
         _db.Users.Add(u);
         try { await _db.SaveChangesAsync(ct); }
@@ -68,5 +71,31 @@ public sealed class AdminService
             throw new AppException(409, "Username đã tồn tại");
         }
         return new(u.Id, u.Username, u.FullName, u.Role, u.IsLocked, u.Email, u.CreatedAt);
+    }
+    public async Task<ResetPasswordResponse> ResetPasswordAsync(int targetId, int actorId, CancellationToken ct)
+    {
+        // Hệ thống chưa gửi email nên Admin đặt mật khẩu tạm thay cho chức năng quên mật khẩu.
+        if (targetId == actorId) throw new AppException(400, "Admin đổi mật khẩu của chính mình ở trang Tài khoản");
+        var user = await _db.Users.FindAsync(new object[] { targetId }, ct) ?? throw new AppException(404, "User không tồn tại");
+        var temporaryPassword = TemporaryPassword();
+        user.PasswordHash = _hasher.HashPassword(user, temporaryPassword);
+        // Tăng SecurityVersion để mọi phiên đăng nhập cũ của tài khoản này hết hiệu lực.
+        user.SecurityVersion++;
+        try { await _db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException) { throw new AppException(409, "Tài khoản vừa thay đổi; hãy tải lại danh sách"); }
+        return new(user.Id, user.Username, temporaryPassword);
+    }
+    private static string TemporaryPassword()
+    {
+        // 12 ký tự, bỏ các ký tự dễ nhầm (0/O, 1/l/I); luôn có chữ thường, chữ hoa và chữ số.
+        const string lower = "abcdefghijkmnpqrstuvwxyz", upper = "ABCDEFGHJKLMNPQRSTUVWXYZ", digits = "23456789";
+        const string all = lower + upper + digits;
+        var chars = new char[12];
+        chars[0] = lower[RandomNumberGenerator.GetInt32(lower.Length)];
+        chars[1] = upper[RandomNumberGenerator.GetInt32(upper.Length)];
+        chars[2] = digits[RandomNumberGenerator.GetInt32(digits.Length)];
+        for (var i = 3; i < chars.Length; i++) chars[i] = all[RandomNumberGenerator.GetInt32(all.Length)];
+        RandomNumberGenerator.Shuffle(chars.AsSpan());
+        return new string(chars);
     }
 }

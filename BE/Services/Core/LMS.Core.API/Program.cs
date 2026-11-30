@@ -6,6 +6,7 @@ using System.Net;
 using LMS.Core.Domain.Entities;
 using LMS.Core.Infrastructure.Adapters;
 using LMS.Core.Infrastructure.Persistence;
+using LMS.CoreApplicationServices.AdminModule.Abstracts;
 using LMS.CoreApplicationServices.AdminModule.Implements;
 using LMS.CoreApplicationServices.AIModule.Implements;
 using LMS.CoreApplicationServices.AuthenticationModule.Abstracts;
@@ -141,7 +142,7 @@ builder.Services.AddScoped<QuestionService>();
 builder.Services.AddScoped<AiQuestionService>();
 builder.Services.AddScoped<QuizService>();
 builder.Services.AddScoped<ResultService>();
-builder.Services.AddScoped<AdminService>();
+builder.Services.AddScoped<IAdminService, AdminService>();
 var storageRoot = builder.Configuration["Storage:RootPath"] ?? "Uploads";
 builder.Services.AddSingleton<IFileStorage>(_ => new LocalFileStorage(Path.GetFullPath(storageRoot, builder.Environment.ContentRootPath), storageOptions));
 // Real AI is opt-in; all manual LMS functionality works with no external service.
