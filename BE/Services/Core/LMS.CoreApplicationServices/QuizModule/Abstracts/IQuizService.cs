@@ -10,6 +10,7 @@ public interface IQuizService
     Task<QuizDto> CreateAsync(int lecturerId, QuizCreateRequest request, CancellationToken ct);
     Task<QuizDto> UpdateAsync(int quizId, int lecturerId, QuizUpdateRequest request, CancellationToken ct);
     Task<QuizDto> PublishAsync(int quizId, int lecturerId, QuizPublishRequest request, CancellationToken ct);
+    Task<QuizDto> CloseAsync(int quizId, int lecturerId, CancellationToken ct);
     Task<QuizTakeDto> TakeAsync(int quizId, int studentId, CancellationToken ct);
     Task<SubmitResponse> SubmitAsync(int quizId, int studentId, SubmitRequest request, CancellationToken ct);
 }

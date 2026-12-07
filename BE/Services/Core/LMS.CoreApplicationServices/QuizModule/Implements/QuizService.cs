@@ -16,7 +16,7 @@ public sealed class QuizService : IQuizService
     private readonly LmsDbContext _db;
     private readonly ICourseService _courses;
     public QuizService(LmsDbContext db, ICourseService courses) { _db = db; _courses = courses; }
-    private static QuizDto Map(Quiz x) => new(x.Id, x.CourseId, x.Title, x.Status, x.PublishedAt, x.Description, x.QuizQuestions.Count);
+    private static QuizDto Map(Quiz x) => new(x.Id, x.CourseId, x.Title, x.Status, x.PublishedAt, x.Description, x.QuizQuestions.Count, x.Revision);
     private static void ValidateDetails(string title, string? description)
     {
         if (string.IsNullOrWhiteSpace(title) || title.Trim().Length > 150 || (description?.Length ?? 0) > 2000)
@@ -39,9 +39,10 @@ public sealed class QuizService : IQuizService
     {
         await _courses.RequireMemberAsync(courseId, userId, role, ct);
         var query = _db.Quizzes.AsNoTracking().Where(x => x.CourseId == courseId);
-        if (role == Roles.Student) query = query.Where(x => x.Status == QuizStatus.Published);
+        // Sinh viên thấy cả Quiz đã đóng để xem lại kết quả, nhưng không làm bài mới được.
+        if (role == Roles.Student) query = query.Where(x => x.Status == QuizStatus.Published || x.Status == QuizStatus.Closed);
         return await query.OrderByDescending(x => x.Id).Select(x => new QuizDto(x.Id, x.CourseId, x.Title,
-            x.Status, x.PublishedAt, x.Description, _db.QuizQuestions.Count(qq => qq.QuizId == x.Id))).ToListAsync(ct);
+            x.Status, x.PublishedAt, x.Description, _db.QuizQuestions.Count(qq => qq.QuizId == x.Id), x.Revision)).ToListAsync(ct);
     }
     public async Task<QuizAuthoringDto> AuthoringAsync(int quizId, int lecturerId, CancellationToken ct)
     {
@@ -50,7 +51,7 @@ public sealed class QuizService : IQuizService
         await _courses.RequireOwnerAsync(quiz.CourseId, lecturerId, ct);
         var selected = quiz.QuizQuestions.OrderBy(q => q.QuestionId).ToList();
         return new(quiz.Id, quiz.CourseId, quiz.Title, quiz.Description, quiz.Status, quiz.PublishedAt,
-            selected.Select(q => q.QuestionId).ToList(), selected.Select(q => QuestionService.Map(q.Question)).ToList());
+            selected.Select(q => q.QuestionId).ToList(), selected.Select(q => QuestionService.Map(q.Question)).ToList(), quiz.Revision);
     }
     public async Task<QuizDto> CreateAsync(int lecturerId, QuizCreateRequest request, CancellationToken ct)
     {
@@ -69,6 +70,7 @@ public sealed class QuizService : IQuizService
             ?? throw new AppException(404, "Không thấy Quiz");
         await _courses.RequireOwnerAsync(quiz.CourseId, lecturerId, ct);
         if (quiz.Status != QuizStatus.Draft) throw new AppException(409, "Chỉ sửa Quiz Draft");
+        RequireRevision(quiz, request.ExpectedRevision);
         ValidateDetails(request.Title, request.Description);
         var ids = await ValidateQuestionIdsAsync(quiz.CourseId, request.QuestionIds ?? quiz.QuizQuestions.Select(q => q.QuestionId).ToList(), false, ct);
         quiz.Title = request.Title.Trim();
@@ -77,6 +79,24 @@ public sealed class QuizService : IQuizService
         quiz.Revision++;
         // A selection-only edit otherwise emits no parent UPDATE and skips its concurrency token.
         _db.Entry(quiz).Property(x => x.Status).IsModified = true;
+        await _db.SaveChangesAsync(ct);
+        return Map(quiz);
+    }
+    private static void RequireRevision(Quiz quiz, int? expectedRevision)
+    {
+        // Client gửi Revision đã tải về; khác giá trị hiện tại nghĩa là tab/cửa sổ khác đã lưu sau đó.
+        if (expectedRevision is int expected && expected != quiz.Revision)
+            throw new AppException(409, "Quiz vừa được thay đổi ở cửa sổ khác; hãy tải lại trước khi lưu");
+    }
+    public async Task<QuizDto> CloseAsync(int quizId, int lecturerId, CancellationToken ct)
+    {
+        var quiz = await _db.Quizzes.Include(q => q.QuizQuestions).SingleOrDefaultAsync(q => q.Id == quizId, ct)
+            ?? throw new AppException(404, "Không thấy Quiz");
+        await _courses.RequireOwnerAsync(quiz.CourseId, lecturerId, ct);
+        if (quiz.Status != QuizStatus.Published) throw new AppException(409, "Chỉ đóng được Quiz đang phát hành");
+        // Đóng chỉ chặn bài nộp mới; điểm, câu trả lời và thống kê đã có vẫn giữ nguyên.
+        quiz.Status = QuizStatus.Closed;
+        quiz.Revision++;
         await _db.SaveChangesAsync(ct);
         return Map(quiz);
     }
@@ -93,6 +113,7 @@ public sealed class QuizService : IQuizService
             ?? throw new AppException(404, "Không thấy Quiz");
         await _courses.RequireOwnerAsync(quiz.CourseId, lecturerId, ct);
         if (quiz.Status != QuizStatus.Draft) throw new AppException(409, "Quiz đã được publish");
+        RequireRevision(quiz, request.ExpectedRevision);
         var ids = await ValidateQuestionIdsAsync(quiz.CourseId, request.QuestionIds, true, ct);
         ReplaceQuestions(quiz, ids);
         quiz.Status = QuizStatus.Published;
@@ -105,7 +126,8 @@ public sealed class QuizService : IQuizService
     {
         var quiz = await _db.Quizzes.AsNoTracking().Include(q => q.QuizQuestions).ThenInclude(qq => qq.Question).ThenInclude(q => q.Options)
             .SingleOrDefaultAsync(q => q.Id == quizId, ct);
-        if (quiz is null || quiz.Status != QuizStatus.Published) throw new AppException(404, "Quiz không khả dụng");
+        if (quiz is null || !QuizStatus.IsReleased(quiz.Status)) throw new AppException(404, "Quiz không khả dụng");
+        if (quiz.Status == QuizStatus.Closed) throw new AppException(409, "Quiz đã đóng, không nhận bài làm mới");
         await _courses.RequireMemberAsync(quiz.CourseId, studentId, Roles.Student, ct);
         if (quiz.QuizQuestions.Count == 0) throw new AppException(409, "Quiz chưa có câu hỏi hợp lệ");
         return quiz;

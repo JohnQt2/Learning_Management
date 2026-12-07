@@ -77,4 +77,13 @@ public sealed class QuestionService : IQuestionService
         q.Status = QuestionStatus.Approved; await _db.SaveChangesAsync(ct);
         return Map(q);
     }
+    public async Task<QuestionDto> RejectAsync(int id, int lecturerId, CancellationToken ct)
+    {
+        var q = await _db.Questions.Include(x => x.Options).FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new AppException(404, "Không tìm thấy câu hỏi");
+        await _courses.RequireOwnerAsync(q.CourseId, lecturerId, ct);
+        // Chỉ loại câu Draft: câu Draft chưa thể nằm trong Quiz nên không ảnh hưởng bài nộp. Không xóa cứng để giữ nguồn gốc AI.
+        if (q.Status != QuestionStatus.Draft) throw new AppException(409, "Chỉ loại được Question Draft");
+        q.Status = QuestionStatus.Rejected; await _db.SaveChangesAsync(ct);
+        return Map(q);
+    }
 }
