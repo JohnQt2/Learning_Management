@@ -1,3 +1,9 @@
+# Mặc định chỉ chạy SQL Server cho phát triển local:
+#   docker compose up -d sqlserver
+# Chạy cả hệ thống (SQL Server + migrate + API + Frontend):
+#   docker compose --profile app up -d --build
+# Biến cần có trong .env ở gốc repo: MSSQL_SA_PASSWORD, JWT_KEY (>= 32 ký tự);
+# tùy chọn LMS_ADMIN_USERNAME, LMS_ADMIN_PASSWORD để tạo tài khoản Admin đầu tiên.
 services:
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-latest
@@ -9,5 +15,57 @@ services:
       - "14333:1433"
     volumes:
       - lms_sql_data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q \"SELECT 1\" || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  # Áp dụng migration một lần rồi thoát (Production không tự migrate khi khởi động).
+  migrate:
+    profiles: ["app"]
+    build: ./BE
+    command: ["--migrate-only"]
+    environment: &api_env
+      ASPNETCORE_ENVIRONMENT: Production
+      Database__Provider: SqlServer
+      ConnectionStrings__LmsDb: Server=sqlserver,1433;Database=LmsAi;User Id=sa;Password=${MSSQL_SA_PASSWORD};Encrypt=True;TrustServerCertificate=True
+      Jwt__Key: ${JWT_KEY:?Set JWT_KEY (at least 32 characters) in .env}
+      Cors__AllowedOrigins__0: http://localhost:8081
+      Security__RequireHttps: "false"
+      Storage__RootPath: /app/Uploads
+      Ai__Mode: ${AI_MODE:-Disabled}
+      Ai__GeminiApiKey: ${GEMINI_API_KEY:-}
+      Bootstrap__AdminUsername: ${LMS_ADMIN_USERNAME:-}
+      Bootstrap__AdminPassword: ${LMS_ADMIN_PASSWORD:-}
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+
+  api:
+    profiles: ["app"]
+    build: ./BE
+    environment: *api_env
+    ports:
+      - "8080:8080"
+    volumes:
+      - lms_uploads:/app/Uploads
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  frontend:
+    profiles: ["app"]
+    build:
+      context: ./FE
+      args:
+        VITE_API_BASE: http://localhost:8080
+    ports:
+      - "8081:80"
+    depends_on:
+      - api
+
 volumes:
   lms_sql_data:
+  lms_uploads:
