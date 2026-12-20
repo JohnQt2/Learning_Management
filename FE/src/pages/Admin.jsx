@@ -8,6 +8,7 @@ export function AdminPage({ token, actorId }) {
   const [page, setPage] = useState(1),
     [selectedId, setSelectedId] = useState(null);
   const [account, setAccount] = useState({ username: '', fullName: '', email: '', password: '' });
+  const [temporary, setTemporary] = useState(null);
   const [search, setSearch] = useState({ search: '', role: '', isLocked: '' });
   const [filters, setFilters] = useState(search);
   const query = new URLSearchParams({ page: String(page), pageSize: '20' });
@@ -53,6 +54,18 @@ export function AdminPage({ token, actorId }) {
       user.isLocked ? 'Đã mở khóa tài khoản.' : 'Đã khóa tài khoản. Các phiên đăng nhập cũ bị thu hồi.'
     );
   }
+  async function resetPassword(user) {
+    if (
+      !window.confirm(
+        `Đặt lại mật khẩu cho ${user.username}? Mật khẩu cũ và mọi phiên đăng nhập hiện tại sẽ hết hiệu lực.`
+      )
+    )
+      return;
+    await action.run(async () => {
+      const result = await api(`/api/admin/users/${user.id}/reset-password`, { token, method: 'POST' });
+      setTemporary(result);
+    }, 'Đã đặt lại mật khẩu. Chuyển mật khẩu tạm cho người dùng qua kênh riêng.');
+  }
   return (
     <>
       <Panel
@@ -67,6 +80,19 @@ export function AdminPage({ token, actorId }) {
           </fieldset>
         </form>
       </Panel>
+      {temporary && (
+        <Panel
+          title={`Mật khẩu tạm cho ${temporary.username}`}
+          subtitle="Chỉ hiển thị một lần. Người dùng nên đổi mật khẩu ở trang Tài khoản ngay sau khi đăng nhập."
+        >
+          <p>
+            <code className="temporary-password">{temporary.temporaryPassword}</code>
+          </p>
+          <button className="btn outline" onClick={() => setTemporary(null)}>
+            Đã chuyển mật khẩu, ẩn đi
+          </button>
+        </Panel>
+      )}
       <Panel
         title="Danh sách tài khoản"
         subtitle={
@@ -165,6 +191,13 @@ export function AdminPage({ token, actorId }) {
                           onClick={() => lock(user)}
                         >
                           {user.isLocked ? 'Mở khóa' : 'Khóa'}
+                        </button>
+                        <button
+                          className="btn outline"
+                          disabled={action.busy || users.loading || user.id === actorId}
+                          onClick={() => resetPassword(user)}
+                        >
+                          Đặt lại mật khẩu
                         </button>
                       </div>
                     </div>

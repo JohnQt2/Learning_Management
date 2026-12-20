@@ -88,3 +88,11 @@ Timestamp ISO từ Backend không có hậu tố múi giờ được hiểu là 
 - `tests/client.test.js`: test Node; không gọi Gemini thật hoặc database đang dùng.
 
 Hướng dẫn Backend, tài khoản ban đầu, migrations, backup và cấu hình production: [`../README.md`](../README.md), [`../DEPLOYMENT.md`](../DEPLOYMENT.md).
+
+## Cập nhật tháng 11/2026
+
+- Định dạng code bằng Prettier (`.prettierrc.json`): chạy `npm run format` trước khi commit; CI chạy `npm run format:check`.
+- Đường dẫn theo trang bằng hash: `#/dashboard`, `#/courses/12/quizzes`, `#/history`… F5 hoặc gửi link mở đúng màn hình; vai trò không được phép xem sẽ về trang mặc định.
+- Màn hình mới: đóng Quiz, loại câu Draft, sửa tiêu đề/chủ đề học liệu, gỡ sinh viên khỏi khóa học, Admin đặt lại mật khẩu (hiện mật khẩu tạm một lần).
+- Khi lưu hoặc phát hành Quiz, Frontend gửi `expectedRevision`; nếu cửa sổ khác vừa lưu, máy chủ báo lỗi để tải lại thay vì ghi đè.
+- Build bằng Docker: `docker build --build-arg VITE_API_BASE=http://localhost:8080 -t lms-ai-fe FE`.
