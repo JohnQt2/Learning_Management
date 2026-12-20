@@ -1,8 +1,8 @@
 using LMS.CoreApplicationServices.AdminModule.Dtos;
-using LMS.Constants;
-using LMS.CoreApplicationServices.AdminModule.Abstracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using LMS.Constants;
+using LMS.CoreApplicationServices.AdminModule.Abstracts;
 namespace LMS.Core.API.Controllers;
 [ApiController]
 [Route("api/admin/users")]
@@ -27,4 +27,7 @@ public sealed class AdminController : ControllerBase
     [HttpPatch("{id:int}/lock")]
     public async Task<IActionResult> Lock(int id, [FromBody] LockRequest r, CancellationToken ct)
         => Ok(await _service.LockAsync(id, CurrentUser.Id(User), r, ct));
+    [HttpPost("{id:int}/reset-password")]
+    public async Task<IActionResult> ResetPassword(int id, CancellationToken ct)
+        => Ok(await _service.ResetPasswordAsync(id, CurrentUser.Id(User), ct));
 }
