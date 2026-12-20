@@ -8,6 +8,7 @@ public interface ICourseService
     Task<CourseDto> UpdateAsync(int lecturerId, int courseId, CourseUpdateRequest request, CancellationToken ct);
     Task<List<EnrollmentStudentDto>> StudentsAsync(int lecturerId, int courseId, CancellationToken ct);
     Task<CourseDto> CreateAsync(int lecturerId, CourseCreateRequest request, CancellationToken ct);
+    Task RemoveStudentAsync(int lecturerId, int courseId, int studentId, CancellationToken ct);
     Task<EnrollmentDto> EnrollAsync(int studentId, int courseId, EnrollmentRequest request, CancellationToken ct);
     Task<EnrollmentDto> EnrollByCodeAsync(int studentId, EnrollmentRequest request, CancellationToken ct);
     Task<Course> RequireOwnerAsync(int courseId, int lecturerId, CancellationToken ct);
