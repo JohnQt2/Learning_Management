@@ -144,3 +144,18 @@ Thực hiện các bước request qua DevTools trong môi trường nghiệm th
 | UI-X12 | Timestamp có/không hậu tố Z và có offset hiển thị cùng thời điểm theo giờ thiết bị; ngày không có hiển thị rõ. Cross-origin đọc được Content-Disposition/Retry-After, download tên gốc và lỗi có thời gian chờ. | [!] UNVERIFIED |
 
 Nghiệm thu UI hoàn tất khi các dòng phù hợp đã được thực hiện và có bằng chứng. SQL Server live, HTTPS/reverse proxy, restore backup và CI remote cần kiểm tra riêng theo hướng dẫn triển khai; không suy ra từ checklist UI hoặc SQLite local.
+
+## Bổ sung tháng 11/2026
+
+Kiểm thử tự động tương ứng: `dotnet run --project BE/Tests/LMS.FeatureTests -c Release`.
+
+| ID | Thao tác và kết quả cần đạt | Trạng thái |
+|---|---|---|
+| UI-N01 | Mở soạn Quiz ở hai tab; tab 1 lưu; tab 2 bấm Lưu hoặc Phát hành nhận thông báo Quiz vừa thay đổi (409), không ghi đè. | [!] UNVERIFIED |
+| UI-N02 | Giảng viên đóng Quiz đang mở; sinh viên đã nộp vẫn xem được kết quả, sinh viên chưa nộp thấy nút Đã đóng và không làm bài được. | [!] UNVERIFIED |
+| UI-N03 | Loại câu Draft: câu chuyển Đã loại, không còn nút sửa/duyệt, không xuất hiện khi chọn câu cho Quiz. | [!] UNVERIFIED |
+| UI-N04 | Sửa tiêu đề và chủ đề học liệu; danh sách và bộ lọc chủ đề cập nhật, tải về vẫn đúng tệp gốc. | [!] UNVERIFIED |
+| UI-N05 | Gỡ sinh viên khỏi khóa học: biến mất khỏi danh sách và thống kê; sinh viên tham gia lại bằng mã vẫn thấy điểm cũ. | [!] UNVERIFIED |
+| UI-N06 | Admin đặt lại mật khẩu: mật khẩu tạm hiện một lần; phiên cũ của người dùng bị đăng xuất; đăng nhập được bằng mật khẩu tạm. | [!] UNVERIFIED |
+| UI-N07 | Đường dẫn theo trang: mở `#/courses/<id>/quizzes`, F5 vẫn đúng khóa học và tab; nút Back của trình duyệt quay lại màn hình trước. | [!] UNVERIFIED |
+| UI-N08 | Swagger: bấm Authorize, dán token, gọi `GET /api/auth/me` thành công. | [!] UNVERIFIED |
