@@ -110,14 +110,14 @@ public sealed class ResultService : IResultService
             .OrderBy(e => e.CourseId).Select(e => new
             {
                 e.CourseId, e.Course.Code, e.Course.Title,
-                Published = _db.Quizzes.Count(q => q.CourseId == e.CourseId && q.Status == QuizStatus.Published)
+                Published = _db.Quizzes.Count(q => q.CourseId == e.CourseId && (q.Status == QuizStatus.Published || q.Status == QuizStatus.Closed))
             }).ToListAsync(ct);
         if (courses.Count == 0) return new(0, 0, 0, null, 0, [], [], [], []);
         var attempts = CurrentAttempts(studentId);
         var metrics = await attempts.GroupBy(a => a.Quiz.CourseId).Select(g => new
         {
             CourseId = g.Key, Average = g.Average(a => (decimal?)a.Score),
-            Completed = g.Where(a => a.Quiz.Status == QuizStatus.Published).Select(a => a.QuizId).Distinct().Count()
+            Completed = g.Where(a => a.Quiz.Status == QuizStatus.Published || a.Quiz.Status == QuizStatus.Closed).Select(a => a.QuizId).Distinct().Count()
         }).ToListAsync(ct);
         var progress = courses.Select(course =>
         {
@@ -147,7 +147,7 @@ public sealed class ResultService : IResultService
             _db.Enrollments.Any(e => e.StudentId == a.StudentId && e.CourseId == courseId));
         var aggregate = await attempts.GroupBy(_ => 1).Select(g => new { Count = g.Count(), Average = g.Average(a => (decimal?)a.Score) })
             .SingleOrDefaultAsync(ct);
-        var quizzes = await _db.Quizzes.AsNoTracking().Where(q => q.CourseId == courseId && q.Status == QuizStatus.Published)
+        var quizzes = await _db.Quizzes.AsNoTracking().Where(q => q.CourseId == courseId && (q.Status == QuizStatus.Published || q.Status == QuizStatus.Closed))
             .OrderBy(q => q.Id).Select(q => new { q.Id, q.Title, q.PublishedAt }).ToListAsync(ct);
         var quizMetrics = await attempts.GroupBy(a => a.QuizId).Select(g => new
         { QuizId = g.Key, Students = g.Select(a => a.StudentId).Distinct().Count(), Average = g.Average(a => (decimal?)a.Score) }).ToListAsync(ct);
@@ -161,7 +161,7 @@ public sealed class ResultService : IResultService
         var studentMetrics = await attempts.GroupBy(a => a.StudentId).Select(g => new
         {
             StudentId = g.Key, Average = g.Average(a => (decimal?)a.Score),
-            Completed = g.Where(a => a.Quiz.Status == QuizStatus.Published).Select(a => a.QuizId).Distinct().Count()
+            Completed = g.Where(a => a.Quiz.Status == QuizStatus.Published || a.Quiz.Status == QuizStatus.Closed).Select(a => a.QuizId).Distinct().Count()
         }).ToListAsync(ct);
         var studentStats = students.Select(student =>
         {
