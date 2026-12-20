@@ -22,6 +22,16 @@ jobs:
         run: dotnet run --project BE/Tests/LMS.IntegrationTests -c Release --no-restore
       - name: Production guards, bootstrapping and rate limits
         run: dotnet run --project BE/Tests/LMS.HostingTests -c Release --no-restore
+      - name: Account profiles, password change and session revocation
+        run: dotnet run --project BE/Tests/LMS.ProfileTests -c Release --no-restore
+      - name: Material upload, extraction limits and soft delete
+        run: dotnet run --project BE/Tests/LMS.MaterialTests -c Release --no-restore
+      - name: Gemini adapter retry, timeout and JSON validation
+        run: dotnet run --project BE/Tests/LMS.AiAdapterTests -c Release --no-restore
+      - name: AI planning and atomic draft workflow
+        run: dotnet run --project BE/Tests/LMS.AiWorkflowTests -c Release --no-restore
+      - name: Dashboards, statistics and recommendations
+        run: dotnet run --project BE/Tests/LMS.ProgressTests -c Release --no-restore
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -38,6 +48,8 @@ jobs:
           node-version: '22'
       - working-directory: FE
         run: npm ci --no-audit --no-fund
+      - working-directory: FE
+        run: npm run format:check
       - working-directory: FE
         run: npm test
       - working-directory: FE
