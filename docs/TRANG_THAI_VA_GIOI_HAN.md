@@ -35,11 +35,11 @@ SQLite local đã được backup và nâng từ 2 lên 6 migrations: 13 bảng/
 
 - Không OCR. PDF scan/ảnh hoặc slide chỉ có ảnh không sinh được text tự động; PDF mã hóa/hỏng hoặc codec nội dung không được decoder an toàn hỗ trợ có thể bị từ chối. Không bảo đảm bố cục/phương trình/cột phức tạp giữ hoàn hảo sau trích xuất.
 - Lọc question bank hiện thực hiện trên danh sách đã tải ở FE; đa số danh sách chưa phân trang server, ngoại trừ Admin users. Chưa có load test quy mô lớn.
-- Tiến độ là Quiz Published đã nộp, không đo thời gian học/đọc học liệu. Một Student có một Attempt/Quiz, chưa có thi lại/timer/proctoring.
+- Tiến độ là Quiz đã phát hành (Published hoặc Closed) đã nộp, không đo thời gian học/đọc học liệu. Một Student có một Attempt/Quiz; giảng viên có thể đóng Quiz thủ công nhưng chưa có hẹn giờ đóng tự động, thi lại hay proctoring.
 - Gợi ý ôn tập là quy tắc tỷ lệ đúng dưới 60%, không dùng Gemini/ML và không được gắn nhãn AI.
 - Chưa có idempotency key xuyên các POST sinh AI độc lập. Retry transport trong một request không lưu trùng; người dùng chủ động sinh lại có thể tạo thêm câu.
 - Nguồn AI truy theo Material/chunk/range và tệp gốc được giữ; chưa lưu snapshot toàn bộ văn bản riêng cho từng generation.
-- Chưa có gửi email/xác thực email/khôi phục mật khẩu, refresh token, thanh toán, đa AI provider, tự chuyển dữ liệu giữa SQLite/SQL Server hoặc storage phân tán.
+- Chưa có gửi email/xác thực email/tự khôi phục mật khẩu (Admin đặt lại mật khẩu tạm thay thế), refresh token, thanh toán, đa AI provider, tự chuyển dữ liệu giữa SQLite/SQL Server hoặc storage phân tán.
 - Xóa học liệu giữ tệp để bảo vệ lịch sử; chưa có chức năng purge vật lý/quản lý dung lượng sau xóa.
 
 Tài liệu các lần trước được giữ trong `docs/archive` hoặc biên bản có ngày cũ để truy cứu. Cấu hình local của người khác cần secret/model/quota riêng; không chia sẻ `.env`, DB, Uploads người dùng hoặc artifacts trong source ZIP.

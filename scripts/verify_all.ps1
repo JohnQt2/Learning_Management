@@ -22,7 +22,7 @@ Push-Location $repoRoot
 try {
     Invoke-Checked 'restore' 'dotnet' @('restore', 'BE/LMS.sln', '--disable-parallel', '--verbosity', 'quiet')
     Invoke-Checked 'build' 'dotnet' @('build', 'BE/LMS.sln', '-c', 'Release', '--disable-build-servers', '--no-restore', '-m:1', '-p:UseSharedCompilation=false', '--verbosity', 'quiet')
-    foreach ($suite in @('LMS.SmokeTests', 'LMS.SecurityTests', 'LMS.IntegrationTests', 'LMS.HostingTests', 'LMS.ProfileTests', 'LMS.MaterialTests', 'LMS.AiAdapterTests', 'LMS.AiWorkflowTests', 'LMS.ProgressTests')) {
+    foreach ($suite in @('LMS.SmokeTests', 'LMS.SecurityTests', 'LMS.IntegrationTests', 'LMS.HostingTests', 'LMS.ProfileTests', 'LMS.MaterialTests', 'LMS.AiAdapterTests', 'LMS.AiWorkflowTests', 'LMS.ProgressTests', 'LMS.FeatureTests')) {
         Invoke-Checked $suite 'dotnet' @('run', '--project', ('BE/Tests/' + $suite), '-c', 'Release', '--no-build', '--no-restore', '--no-launch-profile')
     }
     Invoke-Checked 'database-helper-tests' 'python' @('-m', 'unittest', 'discover', '-s', 'scripts', '-p', 'test_*.py', '-v')

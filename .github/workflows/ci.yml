@@ -32,6 +32,8 @@ jobs:
         run: dotnet run --project BE/Tests/LMS.AiWorkflowTests -c Release --no-restore
       - name: Dashboards, statistics and recommendations
         run: dotnet run --project BE/Tests/LMS.ProgressTests -c Release --no-restore
+      - name: Quiz revision and close, question reject, material edit, roster and password reset
+        run: dotnet run --project BE/Tests/LMS.FeatureTests -c Release --no-restore
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
