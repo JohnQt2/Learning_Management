@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { api } from '../api.js';
 import { Empty, Field, LoadState, Notice, Panel, Tag, useAction, useLoad } from '../shared.jsx';
-import { formatTime, submissionAnswers } from '../utils.js';
+import { formatTime, QUIZ_STATUS, submissionAnswers } from '../utils.js';
 import { ResultDetail } from './Results.jsx';
 
 export function LecturerQuizzes({ courseId, token, quizzes, questions, onChange }) {
@@ -54,10 +54,10 @@ export function LecturerQuizzes({ courseId, token, quizzes, questions, onChange 
                   <b>{quiz.title}</b>
                   <small>
                     #{quiz.id} · {quiz.questionCount ?? 0} câu hỏi ·{' '}
-                    {quiz.status === 'Published' ? formatTime(quiz.publishedAt) : 'Chưa phát hành'}
+                    {quiz.status === 'Draft' ? 'Chưa phát hành' : formatTime(quiz.publishedAt)}
                   </small>
                 </div>
-                <Tag ok={quiz.status === 'Published'}>{quiz.status}</Tag>
+                <Tag ok={quiz.status === 'Published'}>{QUIZ_STATUS[quiz.status] || quiz.status}</Tag>
                 <button className="btn outline" disabled={action.busy} onClick={() => setSelectedId(quiz.id)}>
                   {quiz.status === 'Draft' ? 'Soạn Quiz' : 'Xem câu hỏi'}
                 </button>
@@ -115,6 +115,14 @@ function AuthoringForm({ quiz, token, questions, onChange }) {
   });
   const action = useAction();
   const approved = questions.filter(question => question.status === 'Approved');
+  async function closeQuiz() {
+    if (!window.confirm('Đóng bài kiểm tra? Sinh viên chưa nộp sẽ không làm được nữa; điểm đã có vẫn giữ.'))
+      return;
+    await action.run(async () => {
+      await api(`/api/quizzes/${quiz.id}/close`, { token, method: 'POST' });
+      onChange();
+    }, 'Đã đóng bài kiểm tra.');
+  }
   async function submit(event) {
     event.preventDefault();
     const publish = event.nativeEvent.submitter?.value === 'publish';
@@ -124,12 +132,17 @@ function AuthoringForm({ quiz, token, questions, onChange }) {
         if (form.questionIds.length > 200) throw new Error('Mỗi bài kiểm tra được chọn tối đa 200 câu hỏi.');
         if (publish && !form.questionIds.length)
           throw new Error('Chọn ít nhất một câu hỏi trước khi phát hành.');
-        await api(`/api/quizzes/${quiz.id}`, { token, method: 'PUT', body: form });
+        // Gửi Revision đã tải về: nếu cửa sổ khác vừa lưu, máy chủ trả 409 thay vì ghi đè âm thầm.
+        const saved = await api(`/api/quizzes/${quiz.id}`, {
+          token,
+          method: 'PUT',
+          body: { ...form, expectedRevision: quiz.revision },
+        });
         if (publish)
           await api(`/api/quizzes/${quiz.id}/publish`, {
             token,
             method: 'POST',
-            body: { questionIds: form.questionIds },
+            body: { questionIds: form.questionIds, expectedRevision: saved.revision },
           });
         onChange();
       },
@@ -203,7 +216,14 @@ function AuthoringForm({ quiz, token, questions, onChange }) {
         <>
           <h3>{quiz.title}</h3>
           <p>{quiz.description}</p>
-          <Tag ok>Đã phát hành</Tag>
+          <div className="actions">
+            <Tag ok={quiz.status === 'Published'}>{QUIZ_STATUS[quiz.status] || quiz.status}</Tag>
+            {quiz.status === 'Published' && (
+              <button className="btn outline" disabled={action.busy} onClick={closeQuiz}>
+                Đóng bài kiểm tra
+              </button>
+            )}
+          </div>
         </>
       )}
       <h3>{quiz.status === 'Draft' ? 'Câu hỏi đang chọn' : 'Câu hỏi trong bài kiểm tra'}</h3>
@@ -274,13 +294,25 @@ export function StudentQuizzes({ token, quizzes }) {
                       <div>
                         <b>{quiz.title}</b>
                         <small>{quiz.description || `${quiz.questionCount ?? 0} câu hỏi`}</small>
+                        {quiz.status === 'Closed' && <small>Bài kiểm tra đã đóng</small>}
                       </div>
                       <button
                         className="btn outline"
-                        disabled={action.busy || attempts.loading || !!taking}
+                        disabled={
+                          action.busy ||
+                          attempts.loading ||
+                          !!taking ||
+                          (!attempt && quiz.status === 'Closed')
+                        }
                         onClick={() => (attempt ? (setResultId(attempt.id), setTaking(null)) : open(quiz.id))}
                       >
-                        {attempt ? 'Xem kết quả' : taking?.id === quiz.id ? 'Đang làm bài' : 'Làm bài'}
+                        {attempt
+                          ? 'Xem kết quả'
+                          : quiz.status === 'Closed'
+                            ? 'Đã đóng'
+                            : taking?.id === quiz.id
+                              ? 'Đang làm bài'
+                              : 'Làm bài'}
                       </button>
                     </div>
                   );
