@@ -8,7 +8,13 @@ import { LecturerQuizzes, StudentQuizzes } from './Quizzes.jsx';
 import { CourseResults } from './Results.jsx';
 import { CourseStatistics } from './Dashboard.jsx';
 
-export function CourseWorkspace({ token, role, initialCourseId = '', initialTab = 'content' }) {
+export function CourseWorkspace({
+  token,
+  role,
+  initialCourseId = '',
+  initialTab = 'content',
+  onRouteChange,
+}) {
   const courses = useLoad(signal => api('/api/courses', { token, signal }), [token]);
   const [currentId, setCurrentId] = useState(initialCourseId);
   const [create, setCreate] = useState({ code: '', title: '', description: '' });
@@ -22,6 +28,11 @@ export function CourseWorkspace({ token, role, initialCourseId = '', initialTab 
           : String(courses.data[0]?.id || '')
       );
   }, [courses.data]);
+  const initialCourseTab = currentId === initialCourseId ? initialTab : 'content';
+  useEffect(() => {
+    // Ghi khóa học đang chọn lên đường dẫn để F5 hoặc gửi link mở lại đúng khóa học.
+    if (currentId) onRouteChange?.(currentId, initialCourseTab);
+  }, [currentId]);
   async function addCourse(event) {
     event.preventDefault();
     await action.run(async () => {
@@ -139,6 +150,7 @@ export function CourseWorkspace({ token, role, initialCourseId = '', initialTab 
                   role={role}
                   refreshCourses={courses.reload}
                   initialTab={String(current.id) === initialCourseId ? initialTab : 'content'}
+                  onTabChange={tab => onRouteChange?.(String(current.id), tab)}
                 />
               ) : (
                 <Panel title="Không gian khóa học">
@@ -153,10 +165,17 @@ export function CourseWorkspace({ token, role, initialCourseId = '', initialTab 
   );
 }
 
-function CoursePage({ course, token, role, refreshCourses, initialTab }) {
+function CoursePage({ course, token, role, refreshCourses, initialTab, onTabChange }) {
+  const lecturerTabs = ['content', 'questions', 'quizzes', 'students', 'statistics'];
   const [tab, setTab] = useState(
-    role === 'Lecturer' && initialTab === 'statistics' ? 'statistics' : 'content'
+    (role === 'Lecturer' ? lecturerTabs : ['content', 'quizzes']).includes(initialTab)
+      ? initialTab
+      : 'content'
   );
+  function selectTab(key) {
+    setTab(key);
+    onTabChange?.(key);
+  }
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ title: course.title, description: course.description || '' });
   const action = useAction();
@@ -183,6 +202,19 @@ function CoursePage({ course, token, role, refreshCourses, initialTab }) {
       setEditing(false);
       refreshCourses();
     }, 'Đã cập nhật khóa học.');
+  }
+  async function removeStudent(student) {
+    if (
+      !window.confirm(
+        `Gỡ ${student.fullName} khỏi khóa học? Bài nộp cũ vẫn được giữ, sinh viên có thể tham gia lại bằng mã tham gia.`
+      )
+    )
+      return;
+    await action.run(async () => {
+      await api(`/api/courses/${course.id}/students/${student.studentId}`, { token, method: 'DELETE' });
+      resource.reload();
+      refreshCourses();
+    }, `Đã gỡ ${student.fullName} khỏi khóa học.`);
   }
   const tabs = [
     ['content', 'Chủ đề & học liệu'],
@@ -270,7 +302,7 @@ function CoursePage({ course, token, role, refreshCourses, initialTab }) {
           <button
             className={`nav-button ${tab === key ? 'active' : ''}`}
             key={key}
-            onClick={() => setTab(key)}
+            onClick={() => selectTab(key)}
             aria-current={tab === key ? 'page' : undefined}
           >
             {label}
@@ -355,6 +387,13 @@ function CoursePage({ course, token, role, refreshCourses, initialTab }) {
                                     Completed: 'Đã hoàn thành Quiz',
                                   }[student.learningStatus] || 'Chưa có dữ liệu'}
                             </Tag>
+                            <button
+                              className="btn outline"
+                              disabled={action.busy}
+                              onClick={() => removeStudent(student)}
+                            >
+                              Gỡ khỏi khóa học
+                            </button>
                           </div>
                         </div>
                       ))

@@ -109,3 +109,34 @@ export function submissionAnswers(quiz, selected) {
     selectedOptionId: Number(selected[question.id]),
   }));
 }
+
+// Trạng thái hiển thị cho Quiz và câu hỏi.
+export const QUIZ_STATUS = { Draft: 'Bản nháp', Published: 'Đang mở', Closed: 'Đã đóng' };
+export const QUESTION_STATUS = { Draft: 'Draft', Approved: 'Approved', Rejected: 'Đã loại' };
+
+// Đường dẫn theo trang bằng hash, ví dụ #/courses/12/quizzes. Không cần thêm thư viện router;
+// làm mới trang (F5) hoặc gửi link vẫn mở đúng màn hình.
+export const VIEWS = ['dashboard', 'courses', 'history', 'recommendations', 'profile', 'admin'];
+export const COURSE_TABS = ['content', 'questions', 'quizzes', 'students', 'statistics'];
+export const ROLE_VIEWS = {
+  Admin: ['admin', 'profile'],
+  Lecturer: ['dashboard', 'courses', 'profile'],
+  Student: ['dashboard', 'courses', 'history', 'recommendations', 'profile'],
+};
+export function parseRoute(hash = '') {
+  const parts = String(hash).replace(/^#\/?/, '').split('/').filter(Boolean);
+  const view = VIEWS.includes(parts[0]) ? parts[0] : '';
+  if (view !== 'courses') return { view, courseId: '', tab: '' };
+  const courseId = /^\d{1,9}$/.test(parts[1] || '') ? parts[1] : '';
+  const tab = courseId && COURSE_TABS.includes(parts[2]) ? parts[2] : '';
+  return { view, courseId, tab };
+}
+export function buildRoute({ view, courseId = '', tab = '' }) {
+  if (!VIEWS.includes(view)) return '#/';
+  if (view !== 'courses' || !courseId) return `#/${view}`;
+  return `#/courses/${courseId}${tab && tab !== 'content' ? `/${tab}` : ''}`;
+}
+export function routeForRole(route, role) {
+  const allowed = ROLE_VIEWS[role] || [];
+  return allowed.includes(route.view) ? route : { view: allowed[0] || '', courseId: '', tab: '' };
+}
