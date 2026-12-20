@@ -1159,3 +1159,11 @@ legend {
     flex-direction: column;
   }
 }
+
+/* Mật khẩu tạm Admin đặt lại: chữ lớn, dễ đọc và chép lại chính xác. */
+.temporary-password {
+  font-size: 1.25rem;
+  letter-spacing: 0.08em;
+  padding: 0.25rem 0.5rem;
+  user-select: all;
+}

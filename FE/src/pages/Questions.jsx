@@ -1,7 +1,7 @@
 ﻿import React, { useState } from 'react';
 import { api } from '../api.js';
 import { Empty, Field, Notice, Panel, Tag, useAction } from '../shared.jsx';
-import { DIFFICULTIES, emptyQuestion, filterQuestions, validateQuestion } from '../utils.js';
+import { DIFFICULTIES, emptyQuestion, filterQuestions, QUESTION_STATUS, validateQuestion } from '../utils.js';
 
 export function QuestionBank({ courseId, token, topics, materials = [], questions, onChange }) {
   const [form, setForm] = useState(emptyQuestion),
@@ -59,6 +59,14 @@ export function QuestionBank({ courseId, token, topics, materials = [], question
       if (editingId === id) cancel();
       onChange();
     }, 'Đã duyệt câu hỏi. Câu hỏi Approved có thể được đưa vào Quiz.');
+  }
+  async function reject(id) {
+    if (!window.confirm('Loại câu hỏi Draft này? Câu bị loại không thể duyệt hay đưa vào Quiz.')) return;
+    await action.run(async () => {
+      await api(`/api/questions/${id}/reject`, { token, method: 'POST' });
+      if (editingId === id) cancel();
+      onChange();
+    }, 'Đã loại câu hỏi khỏi danh sách có thể duyệt.');
   }
   const visible = filterQuestions(questions, filters);
   return (
@@ -175,6 +183,7 @@ export function QuestionBank({ courseId, token, topics, materials = [], question
             <option value="">Tất cả trạng thái</option>
             <option value="Draft">Draft</option>
             <option value="Approved">Approved</option>
+            <option value="Rejected">Đã loại</option>
           </select>
         </Field>
         <Field label="Chủ đề">
@@ -232,7 +241,8 @@ export function QuestionBank({ courseId, token, topics, materials = [], question
                 #{question.id} · {question.content}
               </b>
               <Tag ok={question.status === 'Approved'}>
-                {question.source === 'Manual' ? 'Thủ công' : question.source} · {question.status}
+                {question.source === 'Manual' ? 'Thủ công' : question.source} ·{' '}
+                {QUESTION_STATUS[question.status] || question.status}
               </Tag>
             </div>
             <small className="muted">
@@ -270,6 +280,13 @@ export function QuestionBank({ courseId, token, topics, materials = [], question
                   onClick={() => approve(question.id)}
                 >
                   Duyệt câu hỏi
+                </button>
+                <button
+                  className="btn outline"
+                  disabled={action.busy || editingId === question.id}
+                  onClick={() => reject(question.id)}
+                >
+                  Loại câu hỏi
                 </button>
               </div>
             )}

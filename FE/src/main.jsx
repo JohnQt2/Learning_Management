@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api } from './api.js';
 import { AuthPage, Profile } from './pages/Account.jsx';
@@ -7,7 +7,7 @@ import { CourseWorkspace } from './pages/Courses.jsx';
 import { LecturerDashboard, StudentDashboard } from './pages/Dashboard.jsx';
 import { StudentHistory, Recommendations } from './pages/Results.jsx';
 import { LoadState, Notice, Tag, useAction, useLoad } from './shared.jsx';
-import { ROLES, sessionExpiry } from './utils.js';
+import { buildRoute, parseRoute, ROLES, routeForRole, sessionExpiry } from './utils.js';
 import './styles.css';
 
 function readSession() {
@@ -95,12 +95,46 @@ function App() {
 function Authenticated({ session, signOut }) {
   const { accessToken: token, role } = session;
   const profile = useLoad(signal => api('/api/auth/me', { token, signal }), [token]);
-  const [view, setView] = useState(role === 'Admin' ? 'admin' : 'dashboard');
-  const [courseTarget, setCourseTarget] = useState({ id: '', tab: 'content' });
-  function openCourse(id, tab = 'content') {
-    setCourseTarget({ id: String(id), tab });
-    setView('courses');
+  const initialRoute = routeForRole(parseRoute(window.location.hash), role);
+  const [view, setView] = useState(initialRoute.view);
+  const [courseTarget, setCourseTarget] = useState({
+    id: initialRoute.courseId,
+    tab: initialRoute.tab || 'content',
+    version: 0,
+  });
+  const lastHash = useRef('');
+  function writeHash(route) {
+    const hash = buildRoute(route);
+    lastHash.current = hash;
+    if (window.location.hash !== hash) window.location.hash = hash;
   }
+  function navigate(nextView) {
+    setView(nextView);
+    writeHash({ view: nextView });
+  }
+  function openCourse(id, tab = 'content') {
+    setCourseTarget(previous => ({ id: String(id), tab, version: previous.version + 1 }));
+    setView('courses');
+    writeHash({ view: 'courses', courseId: String(id), tab });
+  }
+  useEffect(() => {
+    writeHash({ view: initialRoute.view, courseId: initialRoute.courseId, tab: initialRoute.tab });
+    // Nút Back/Forward hoặc dán link: chỉ xử lý khi hash do người dùng đổi, không phải do ứng dụng vừa ghi.
+    function onHashChange() {
+      if (window.location.hash === lastHash.current) return;
+      const route = routeForRole(parseRoute(window.location.hash), role);
+      lastHash.current = buildRoute(route);
+      setView(route.view);
+      if (route.view === 'courses')
+        setCourseTarget(previous => ({
+          id: route.courseId,
+          tab: route.tab || 'content',
+          version: previous.version + 1,
+        }));
+    }
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [role]);
   const action = useAction();
   async function logout() {
     await action.run(async () => {
@@ -151,7 +185,7 @@ function Authenticated({ session, signOut }) {
                   key={key}
                   className={`nav-button ${view === key ? 'active' : ''}`}
                   onClick={() => {
-                    setView(key);
+                    navigate(key);
                     if (key === 'profile') profile.reload();
                   }}
                   aria-current={view === key ? 'page' : undefined}
@@ -172,10 +206,12 @@ function Authenticated({ session, signOut }) {
           )}
           {view === 'courses' && role !== 'Admin' && (
             <CourseWorkspace
+              key={courseTarget.version}
               token={token}
               role={role}
               initialCourseId={courseTarget.id}
               initialTab={courseTarget.tab}
+              onRouteChange={(courseId, tab) => writeHash({ view: 'courses', courseId, tab })}
             />
           )}
           {view === 'history' && role === 'Student' && <StudentHistory token={token} />}

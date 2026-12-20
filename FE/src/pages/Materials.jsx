@@ -196,6 +196,7 @@ export function MaterialList({ materials, topics = [], token, role = 'Student', 
   const action = useAction();
   const [viewer, setViewer] = useState(null),
     [deleting, setDeleting] = useState(null),
+    [editing, setEditing] = useState(null),
     [topicId, setTopicId] = useState('');
   const visible = materials.filter(material => !topicId || String(material.topicId) === topicId);
   async function remove(material) {
@@ -205,6 +206,21 @@ export function MaterialList({ materials, topics = [], token, role = 'Student', 
       setDeleting(null);
       onChange?.();
     }, 'Đã xóa học liệu khỏi danh sách. Câu hỏi và kết quả đã tạo được giữ nguyên.');
+  }
+  async function saveEdit(event) {
+    event.preventDefault();
+    await action.run(async () => {
+      const title = editing.title.trim();
+      if (!title) throw new Error('Nhập tiêu đề học liệu.');
+      if (title.length > 180) throw new Error('Tiêu đề tối đa 180 ký tự.');
+      await api(`/api/materials/${editing.id}`, {
+        token,
+        method: 'PUT',
+        body: { title, topicId: Number(editing.topicId) },
+      });
+      setEditing(null);
+      onChange?.();
+    }, 'Đã cập nhật tiêu đề và chủ đề học liệu.');
   }
   return (
     <>
@@ -320,6 +336,19 @@ export function MaterialList({ materials, topics = [], token, role = 'Student', 
                       </button>
                     )}
                     <button
+                      className="btn outline"
+                      disabled={action.busy}
+                      onClick={() =>
+                        setEditing({
+                          id: material.id,
+                          title: material.title,
+                          topicId: String(material.topicId),
+                        })
+                      }
+                    >
+                      Sửa thông tin
+                    </button>
+                    <button
                       className="btn danger"
                       disabled={action.busy}
                       onClick={() => setDeleting(material)}
@@ -335,6 +364,40 @@ export function MaterialList({ materials, topics = [], token, role = 'Student', 
           <Empty>{materials.length ? 'Không có học liệu trong chủ đề đã chọn.' : 'Chưa có học liệu.'}</Empty>
         )}
       </div>
+      {editing && (
+        <form className="editor" onSubmit={saveEdit} aria-label="Sửa thông tin học liệu">
+          <fieldset className="stack" disabled={action.busy}>
+            <h3>Sửa thông tin học liệu</h3>
+            <Field label="Tiêu đề">
+              <input
+                required
+                maxLength={180}
+                value={editing.title}
+                onChange={event => setEditing({ ...editing, title: event.target.value })}
+              />
+            </Field>
+            <Field label="Chủ đề">
+              <select
+                value={editing.topicId}
+                onChange={event => setEditing({ ...editing, topicId: event.target.value })}
+              >
+                {topics.map(topic => (
+                  <option key={topic.id} value={topic.id}>
+                    {topic.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <p className="muted">Tệp gốc, nội dung trích xuất và câu hỏi đã sinh được giữ nguyên.</p>
+            <div className="actions">
+              <button className="btn primary">Lưu thông tin</button>
+              <button className="btn outline" type="button" onClick={() => setEditing(null)}>
+                Hủy
+              </button>
+            </div>
+          </fieldset>
+        </form>
+      )}
       {deleting && (
         <section className="editor" aria-label="Xác nhận xóa học liệu">
           <h3>Xóa “{deleting.title}”?</h3>

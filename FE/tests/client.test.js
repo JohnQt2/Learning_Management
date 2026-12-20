@@ -379,3 +379,27 @@ test('authenticated recommendation downloads use original filename rather than a
     globalThis.setTimeout = previousTimeout;
   }
 });
+
+test('hash route parses views, course and tab', async () => {
+  const { parseRoute, buildRoute } = await import('../src/utils.js');
+  assert.deepEqual(parseRoute('#/courses/12/quizzes'), { view: 'courses', courseId: '12', tab: 'quizzes' });
+  assert.deepEqual(parseRoute('#/courses/abc/quizzes'), { view: 'courses', courseId: '', tab: '' });
+  assert.deepEqual(parseRoute('#/courses/12/unknown'), { view: 'courses', courseId: '12', tab: '' });
+  assert.deepEqual(parseRoute('#/history'), { view: 'history', courseId: '', tab: '' });
+  assert.deepEqual(parseRoute(''), { view: '', courseId: '', tab: '' });
+  assert.equal(buildRoute({ view: 'courses', courseId: '12', tab: 'quizzes' }), '#/courses/12/quizzes');
+  assert.equal(buildRoute({ view: 'courses', courseId: '12', tab: 'content' }), '#/courses/12');
+  assert.equal(buildRoute({ view: 'profile' }), '#/profile');
+  assert.equal(buildRoute({ view: 'nope' }), '#/');
+  for (const hash of ['#/courses/7/students', '#/dashboard', '#/courses/3']) {
+    assert.equal(buildRoute(parseRoute(hash)), hash);
+  }
+});
+
+test('route is limited to views allowed for the role', async () => {
+  const { parseRoute, routeForRole } = await import('../src/utils.js');
+  assert.equal(routeForRole(parseRoute('#/admin'), 'Student').view, 'dashboard');
+  assert.equal(routeForRole(parseRoute('#/courses/5'), 'Admin').view, 'admin');
+  assert.equal(routeForRole(parseRoute('#/history'), 'Lecturer').view, 'dashboard');
+  assert.equal(routeForRole(parseRoute('#/recommendations'), 'Student').view, 'recommendations');
+});
