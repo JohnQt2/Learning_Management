@@ -2,7 +2,7 @@ using LMS.CoreApplicationServices.AdminModule.Dtos;
 
 namespace LMS.CoreApplicationServices.AdminModule.Abstracts;
 
-/// <summary>UC10: quản trị tài khoản (danh sách có lọc, xem, tạo giảng viên, khóa/mở khóa).</summary>
+/// <summary>Quản trị tài khoản: danh sách có lọc, tạo giảng viên, khóa/mở khóa.</summary>
 public interface IAdminService
 {
     Task<object> ListAsync(int page, int pageSize, CancellationToken ct);
@@ -10,4 +10,5 @@ public interface IAdminService
     Task<UserDto> GetAsync(int userId, CancellationToken ct);
     Task<UserDto> LockAsync(int targetId, int actorId, LockRequest request, CancellationToken ct);
     Task<UserDto> CreateLecturerAsync(CreateLecturerRequest request, CancellationToken ct);
+    Task<ResetPasswordResponse> ResetPasswordAsync(int targetId, int actorId, CancellationToken ct);
 }

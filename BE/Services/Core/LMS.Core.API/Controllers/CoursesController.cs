@@ -1,8 +1,8 @@
-using LMS.Constants;
 using LMS.CoreApplicationServices.CourseModule.Abstracts;
 using LMS.CoreApplicationServices.CourseModule.Dtos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using LMS.Constants;
 
 namespace LMS.Core.API.Controllers;
 [ApiController]
@@ -33,6 +33,13 @@ public sealed class CoursesController : ControllerBase
     [Authorize(Roles = Roles.Lecturer)]
     public async Task<IActionResult> Students(int id, CancellationToken ct)
         => Ok(await _service.StudentsAsync(CurrentUser.Id(User), id, ct));
+    [HttpDelete("{id:int}/students/{studentId:int}")]
+    [Authorize(Roles = Roles.Lecturer)]
+    public async Task<IActionResult> RemoveStudent(int id, int studentId, CancellationToken ct)
+    {
+        await _service.RemoveStudentAsync(CurrentUser.Id(User), id, studentId, ct);
+        return NoContent();
+    }
     [HttpPost("{id:int}/enroll")]
     [Authorize(Roles = Roles.Student)]
     public async Task<ActionResult<EnrollmentDto>> Enroll(int id, [FromBody] EnrollmentRequest r, CancellationToken ct)

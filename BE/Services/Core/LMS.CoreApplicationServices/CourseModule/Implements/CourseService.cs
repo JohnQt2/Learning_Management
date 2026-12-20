@@ -1,4 +1,3 @@
-using LMS.Constants;
 using System.Security.Cryptography;
 using LMS.Core.Domain.Entities;
 using LMS.Core.Infrastructure.Persistence;
@@ -6,6 +5,7 @@ using LMS.CoreApplicationServices.Common;
 using LMS.CoreApplicationServices.CourseModule.Abstracts;
 using LMS.CoreApplicationServices.CourseModule.Dtos;
 using Microsoft.EntityFrameworkCore;
+using LMS.Constants;
 
 namespace LMS.CoreApplicationServices.CourseModule.Implements;
 public sealed class CourseService : ICourseService
@@ -68,13 +68,13 @@ public sealed class CourseService : ICourseService
     public async Task<List<EnrollmentStudentDto>> StudentsAsync(int lecturerId, int courseId, CancellationToken ct)
     {
         await RequireOwnerAsync(courseId, lecturerId, ct);
-        var published = await _db.Quizzes.CountAsync(q => q.CourseId == courseId && q.Status == QuizStatus.Published, ct);
+        var published = await _db.Quizzes.CountAsync(q => q.CourseId == courseId && (q.Status == QuizStatus.Published || q.Status == QuizStatus.Closed), ct);
         var enrollments = await _db.Enrollments.AsNoTracking().Where(x => x.CourseId == courseId)
             .OrderBy(x => x.Student.Username)
             .Select(x => new { x.StudentId, x.Student.Username, x.Student.FullName, x.EnrolledAt, x.Student.Email, x.Student.IsLocked })
             .ToListAsync(ct);
         var attempts = await _db.QuizAttempts.AsNoTracking().Where(a => a.Quiz.CourseId == courseId &&
-                a.Quiz.Status == QuizStatus.Published && a.Status == AttemptStatus.Submitted)
+                (a.Quiz.Status == QuizStatus.Published || a.Quiz.Status == QuizStatus.Closed) && a.Status == AttemptStatus.Submitted)
             .Select(a => new { a.StudentId, a.QuizId, a.Score }).ToListAsync(ct);
         var byStudent = attempts.ToLookup(a => a.StudentId);
         return enrollments.Select(e =>
@@ -86,6 +86,15 @@ public sealed class CourseService : ICourseService
                 scores.Count == 0 ? null : Math.Round(scores.Average(a => a.Score), 2),
                 completed == 0 ? "NotStarted" : completed >= published ? "Completed" : "InProgress");
         }).ToList();
+    }
+    public async Task RemoveStudentAsync(int lecturerId, int courseId, int studentId, CancellationToken ct)
+    {
+        await RequireOwnerAsync(courseId, lecturerId, ct);
+        var enrollment = await _db.Enrollments.SingleOrDefaultAsync(e => e.CourseId == courseId && e.StudentId == studentId, ct)
+            ?? throw new AppException(404, "Sinh viên không có trong khóa học");
+        // Chỉ xóa ghi danh; bài nộp và điểm cũ vẫn giữ để đối chiếu. Thống kê và gợi ý chỉ tính sinh viên đang ghi danh.
+        _db.Enrollments.Remove(enrollment);
+        await _db.SaveChangesAsync(ct);
     }
     public async Task<EnrollmentDto> EnrollAsync(int studentId, int courseId, EnrollmentRequest request, CancellationToken ct)
     {
