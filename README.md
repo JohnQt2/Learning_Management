@@ -114,9 +114,11 @@ dotnet run --project BE/Tests/LMS.MaterialTests -c Release --no-build
 dotnet run --project BE/Tests/LMS.AiAdapterTests -c Release --no-build
 dotnet run --project BE/Tests/LMS.AiWorkflowTests -c Release --no-build
 dotnet run --project BE/Tests/LMS.ProgressTests -c Release --no-build
+dotnet run --project BE/Tests/LMS.FeatureTests -c Release --no-build
 python -m unittest discover -s scripts -p "test_*.py" -v
 python scripts/verify_legacy_upgrade.py --configuration Release
 cd FE
+npm run format:check
 npm test
 npm run build
 ```
@@ -132,3 +134,7 @@ Các test dùng database/thư mục cô lập. Mock/offline không tiêu quota G
 - [Audit](PROJECT_AUDIT.md), [checklist](PROJECT_TASKS.md), [file thay đổi](CHANGED_FILES.md)
 
 Phạm vi chưa có: OCR, gửi email/reset mật khẩu, thanh toán, proctoring/timer, chuyển dữ liệu tự động giữa provider và hạ tầng phân tán. Dự án không bổ sung khoa/ngành/tín chỉ/học phí/điểm danh.
+
+## Chạy bằng Docker
+
+`docker compose --profile app up -d --build` chạy SQL Server, migration, API (8080) và Frontend (8081). Chi tiết biến môi trường ở [DEPLOYMENT](DEPLOYMENT.md).
