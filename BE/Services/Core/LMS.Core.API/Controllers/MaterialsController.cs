@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using LMS.Constants;
 using LMS.CoreApplicationServices.MaterialModule.Abstracts;
+using LMS.CoreApplicationServices.MaterialModule.Dtos;
 namespace LMS.Core.API.Controllers;
 
 [ApiController]
@@ -27,6 +28,10 @@ public sealed class MaterialsController : ControllerBase
         await _service.DeleteAsync(id, CurrentUser.Id(User), ct);
         return NoContent();
     }
+    [HttpPut("/api/materials/{id:int}")]
+    [Authorize(Roles = Roles.Lecturer)]
+    public async Task<IActionResult> Update(int id, [FromBody] MaterialUpdateRequest request, CancellationToken ct)
+        => Ok(await _service.UpdateAsync(id, CurrentUser.Id(User), request, ct));
     [HttpPost("/api/materials/{id:int}/extract")]
     [Authorize(Roles = Roles.Lecturer)]
     public async Task<IActionResult> Reextract(int id, CancellationToken ct)

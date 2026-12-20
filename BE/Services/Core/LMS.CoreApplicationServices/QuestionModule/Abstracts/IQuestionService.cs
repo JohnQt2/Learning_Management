@@ -9,4 +9,5 @@ public interface IQuestionService
     Task<QuestionDto> CreateAsync(int lecturerId, QuestionCreateRequest request, CancellationToken ct);
     Task<QuestionDto> EditAsync(int id, int lecturerId, QuestionEditRequest request, CancellationToken ct);
     Task<QuestionDto> ApproveAsync(int id, int lecturerId, CancellationToken ct);
+    Task<QuestionDto> RejectAsync(int id, int lecturerId, CancellationToken ct);
 }

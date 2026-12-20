@@ -26,4 +26,7 @@ public sealed class QuestionsController : ControllerBase
     [HttpPost("api/questions/{id:int}/approve")]
     public async Task<IActionResult> Approve(int id, CancellationToken ct)
         => Ok(await _questions.ApproveAsync(id, CurrentUser.Id(User), ct));
+    [HttpPost("api/questions/{id:int}/reject")]
+    public async Task<IActionResult> Reject(int id, CancellationToken ct)
+        => Ok(await _questions.RejectAsync(id, CurrentUser.Id(User), ct));
 }

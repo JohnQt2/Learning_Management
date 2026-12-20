@@ -32,6 +32,10 @@ public sealed class QuizzesController : ControllerBase
     [Authorize(Roles = Roles.Lecturer)]
     public async Task<IActionResult> Publish(int id, [FromBody] QuizPublishRequest r, CancellationToken ct)
         => Ok(await _service.PublishAsync(id, CurrentUser.Id(User), r, ct));
+    [HttpPost("api/quizzes/{id:int}/close")]
+    [Authorize(Roles = Roles.Lecturer)]
+    public async Task<IActionResult> Close(int id, CancellationToken ct)
+        => Ok(await _service.CloseAsync(id, CurrentUser.Id(User), ct));
     [HttpGet("api/quizzes/{id:int}")]
     [Authorize(Roles = Roles.Student)]
     public async Task<IActionResult> Take(int id, CancellationToken ct)

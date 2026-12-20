@@ -118,6 +118,23 @@ public sealed class MaterialService : IMaterialService
         return new(material.Id, text[..count], Status(material), Message(material), text.Length > count, text.Length);
     }
 
+    public async Task<MaterialDto> UpdateAsync(int materialId, int ownerId, MaterialUpdateRequest request, CancellationToken ct)
+    {
+        var material = await _db.LearningMaterials.FirstOrDefaultAsync(m => m.Id == materialId && !m.IsDeleted, ct)
+            ?? throw new AppException(404, "Không tìm thấy học liệu");
+        await _courses.RequireOwnerAsync(material.CourseId, ownerId, ct);
+        var title = request.Title?.Trim() ?? "";
+        if (title.Length is < 1 or > 180 || title.Any(char.IsControl))
+            throw new AppException(400, "Tiêu đề học liệu cần từ 1 đến 180 ký tự");
+        if (!await _db.Topics.AnyAsync(t => t.Id == request.TopicId && t.CourseId == material.CourseId, ct))
+            throw new AppException(400, "Topic không thuộc Course");
+        // Chỉ đổi thông tin hiển thị; tệp gốc, văn bản trích xuất và câu hỏi đã sinh giữ nguyên.
+        material.Title = title;
+        material.TopicId = request.TopicId;
+        try { await _db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException) { throw new AppException(409, "Học liệu vừa được thay đổi; hãy tải lại danh sách"); }
+        return Map(material);
+    }
     public async Task DeleteAsync(int materialId, int ownerId, CancellationToken ct)
     {
         var material = await _db.LearningMaterials.FirstOrDefaultAsync(m => m.Id == materialId, ct)
