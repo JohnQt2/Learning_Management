@@ -271,6 +271,36 @@ Thay đổi contract:
 - Tiến độ, dashboard và thống kê tính Quiz `Published` và `Closed`.
 - Swagger (Development) có nút Authorize: dán `accessToken` từ login.
 
+## Bổ sung đợt 4 (12/2026) – chức năng theo Moodle
+
+Thời gian gửi/nhận theo UTC (ISO 8601). Chi tiết nghiệp vụ: FR19–FR27 trong báo cáo.
+
+| Method | Endpoint | Quyền | Contract |
+|---|---|---|---|
+| GET | `/api/courses/{id}/announcements` | Member | Danh sách thông báo, ghim lên đầu |
+| POST | `/api/courses/{id}/announcements` | Owner | `{title,body,isPinned}` |
+| PUT / DELETE | `/api/announcements/{id}` | Owner | Sửa/ghim hoặc xóa thông báo |
+| GET | `/api/courses/{id}/resources` | Member | Liên kết/video theo chủ đề; video YouTube có `embedUrl` (youtube-nocookie) |
+| POST | `/api/courses/{id}/resources` | Owner | `{topicId,title,url,description?}`; chỉ nhận http/https |
+| DELETE | `/api/resources/{id}` | Owner | Xóa liên kết |
+| GET | `/api/courses/{id}/assignments` | Member | Sinh viên có `mySubmission`, `canSubmit`, `submitBlockedReason`; giảng viên có số bài đã nộp/đã chấm |
+| POST / PUT | `/api/assignments` / `/api/assignments/{id}` | Owner | `{courseId,topicId?,title,description,allowFrom?,dueAt,cutoffAt?,allowFile,allowText,maxFiles(1–5),maxBytes(≤20MB),maxGrade}` |
+| DELETE | `/api/assignments/{id}` | Owner | 409 khi đã có bài nộp |
+| POST | `/api/assignments/{id}/submission` | Student | multipart: `text?`, `files[]`; nộp lại khi còn hạn thay bài cũ; sau hạn nộp = `Late`; sau cut-off/đã chấm 409 |
+| DELETE | `/api/assignments/{id}/submission` | Student | Xóa bài khi còn hạn và chưa chấm |
+| GET | `/api/assignments/{id}/submissions` | Owner | Bảng chấm: mọi sinh viên ghi danh kèm bài nộp |
+| GET | `/api/assignments/{id}/submissions/zip` | Owner | ZIP toàn bộ bài nộp, mỗi sinh viên một thư mục |
+| PUT | `/api/submissions/{id}/grade` | Owner | `{grade?,feedback?}`, 0 ≤ grade ≤ maxGrade |
+| GET | `/api/submission-files/{id}/download` | Sinh viên chủ bài / Owner | Tải tệp bài nộp |
+| PUT | `/api/quizzes/{id}/settings` | Owner | `{settings:{openAt,closeAt,timeLimitMinutes,maxAttempts,gradingMethod(Highest/Last),passGrade,shuffleQuestions,shuffleOptions,reviewShowDetails,reviewShowAnswers},expectedRevision}`; đổi được cả khi Quiz đã phát hành |
+| POST | `/api/quizzes/{id}/start` | Student | Bắt đầu (hoặc tiếp tục) lượt làm; trả câu hỏi và `info.deadlineAt` theo giờ máy chủ |
+| GET | `/api/courses/{id}/gradebook` | Owner / Student | Cột Quiz + bài tập quy về thang 10, trọng số, điểm tổng; sinh viên chỉ thấy dòng của mình |
+| PUT | `/api/courses/{id}/gradebook/weights` | Owner | `{items:[{sourceType,sourceId,weight}]}`, tổng = 100 |
+| GET | `/api/courses/{id}/gradebook/export` | Owner | Tệp `.xlsx` |
+| GET | `/api/me/timeline` | Lecturer / Student | Hạn nộp, Quiz sắp mở/đóng, bài chờ chấm (30 ngày) và thông báo mới |
+
+Quiz: `GET /api/quizzes/{id}` trả thêm `info` (số lượt đã làm, giờ mở/đóng, `requiresStart`). Quiz có giới hạn thời gian chỉ trả câu hỏi sau `start`; nộp quá `deadlineAt` + 60 giây thì lượt được chốt 0 điểm. Quiz có giới hạn thời gian cho nộp thiếu câu (câu trống tính sai). Kết quả bài làm trả `attemptNo`, `passed`, `detailsHidden`, `answersHidden` theo tùy chọn xem lại.
+
 ## HTTP errors
 
 | Status | Trường hợp |
