@@ -44,13 +44,18 @@ public sealed class ResultService : IResultService
                 recommendations.AddRange(materials.Select(m => new RecommendationDto(topic.TopicId, topic.TopicName, m.MaterialId,
                     m.Title, topic.Accuracy, attempt.Quiz.CourseId, $"/api/materials/{m.MaterialId}/download", "RuleBased", reason)));
         }
-        var answers = attempt.StudentAnswers.OrderBy(a => a.QuestionId).Select(a => new AnswerFeedbackDto(a.QuestionId,
-            a.Question.Content, a.SelectedOption.Content, a.Question.Options.Single(o => o.IsCorrect).Content,
-            a.IsCorrect, a.Question.Explanation, a.Question.Topic.Name)).ToList();
+        // Tùy chọn xem lại của Quiz (FR24) chỉ áp dụng cho sinh viên; giảng viên chủ khóa luôn xem đầy đủ.
+        var hideDetails = ownsResult && !attempt.Quiz.ReviewShowDetails;
+        var hideAnswers = ownsResult && (hideDetails || !attempt.Quiz.ReviewShowAnswers);
+        var answers = hideDetails ? new List<AnswerFeedbackDto>() : attempt.StudentAnswers.OrderBy(a => a.QuestionId).Select(a => new AnswerFeedbackDto(a.QuestionId,
+            a.Question.Content, a.SelectedOption.Content, hideAnswers ? "" : a.Question.Options.Single(o => o.IsCorrect).Content,
+            a.IsCorrect, hideAnswers ? "" : a.Question.Explanation, a.Question.Topic.Name)).ToList();
         var correct = attempt.StudentAnswers.Count(a => a.IsCorrect);
-        var total = attempt.StudentAnswers.Count;
+        // Quiz có giới hạn thời gian cho phép bỏ trống câu (tính sai); câu hỏi không đổi được sau khi phát hành.
+        var total = Math.Max(attempt.StudentAnswers.Count, await _db.QuizQuestions.CountAsync(q => q.QuizId == attempt.QuizId, ct));
         return new(attempt.Id, attempt.Score, correct, total, accuracies, recommendations, answers, total - correct,
-            total == 0 ? 0 : Math.Round(100.0 * correct / total, 1));
+            total == 0 ? 0 : Math.Round(100.0 * correct / total, 1), attempt.AttemptNo,
+            attempt.Quiz.PassGrade is decimal pass ? attempt.Score >= pass : null, hideDetails, hideAnswers);
     }
     public async Task<List<RecommendationDto>> MyRecommendationsAsync(int studentId, CancellationToken ct)
         => await RecommendationsAsync(studentId, await TopicTotalsAsync(studentId, ct), ct);
@@ -93,7 +98,7 @@ public sealed class ResultService : IResultService
     public async Task<List<AttemptSummaryDto>> MyAttemptsAsync(int studentId, CancellationToken ct)
         => await _db.QuizAttempts.AsNoTracking().Where(a => a.StudentId == studentId && a.Status == AttemptStatus.Submitted)
             .OrderByDescending(a => a.SubmittedAt).ThenByDescending(a => a.Id)
-            .Select(a => new AttemptSummaryDto(a.Id, a.QuizId, a.Quiz.Title, a.Score, a.SubmittedAt)).ToListAsync(ct);
+            .Select(a => new AttemptSummaryDto(a.Id, a.QuizId, a.Quiz.Title, a.Score, a.SubmittedAt, a.AttemptNo)).ToListAsync(ct);
     public async Task<List<CourseAttemptDto>> CourseAttemptsAsync(int courseId, int lecturerId, CancellationToken ct)
     {
         var ownerId = await _db.Courses.Where(c => c.Id == courseId).Select(c => (int?)c.LecturerId).SingleOrDefaultAsync(ct)
@@ -127,7 +132,7 @@ public sealed class ResultService : IResultService
         }).ToList();
         var average = await attempts.Select(a => (decimal?)a.Score).AverageAsync(ct);
         var recent = await attempts.OrderByDescending(a => a.SubmittedAt).ThenByDescending(a => a.Id).Take(10)
-            .Select(a => new AttemptSummaryDto(a.Id, a.QuizId, a.Quiz.Title, a.Score, a.SubmittedAt)).ToListAsync(ct);
+            .Select(a => new AttemptSummaryDto(a.Id, a.QuizId, a.Quiz.Title, a.Score, a.SubmittedAt, a.AttemptNo)).ToListAsync(ct);
         var topicTotals = await TopicTotalsAsync(studentId, ct);
         var weak = topicTotals.Where(t => RecommendationPolicy.IsWeak(t.Correct, t.Total)).OrderBy(t => t.CourseId).ThenBy(t => t.TopicId)
             .Select(t => new StudentWeakTopicDto(t.CourseId, t.CourseTitle, t.TopicId, t.Name, Percent(t.Correct, t.Total),
