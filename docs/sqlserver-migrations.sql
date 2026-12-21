@@ -678,3 +678,345 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    DROP INDEX [IX_QuizAttempts_QuizId_StudentId] ON [QuizAttempts];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    ALTER TABLE [Quizzes] ADD [CloseAt] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    ALTER TABLE [Quizzes] ADD [GradingMethod] nvarchar(20) NOT NULL DEFAULT N'Highest';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    ALTER TABLE [Quizzes] ADD [MaxAttempts] int NOT NULL DEFAULT 1;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    ALTER TABLE [Quizzes] ADD [OpenAt] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    ALTER TABLE [Quizzes] ADD [PassGrade] decimal(5,2) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    ALTER TABLE [Quizzes] ADD [ReviewShowAnswers] bit NOT NULL DEFAULT CAST(1 AS bit);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    ALTER TABLE [Quizzes] ADD [ReviewShowDetails] bit NOT NULL DEFAULT CAST(1 AS bit);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    ALTER TABLE [Quizzes] ADD [ShuffleOptions] bit NOT NULL DEFAULT CAST(0 AS bit);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    ALTER TABLE [Quizzes] ADD [ShuffleQuestions] bit NOT NULL DEFAULT CAST(0 AS bit);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    ALTER TABLE [Quizzes] ADD [TimeLimitMinutes] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    ALTER TABLE [QuizAttempts] ADD [AttemptNo] int NOT NULL DEFAULT 1;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    ALTER TABLE [QuizAttempts] ADD [DeadlineAt] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    ALTER TABLE [QuizAttempts] ADD [StartedAt] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    CREATE TABLE [Announcements] (
+        [Id] int NOT NULL IDENTITY,
+        [CourseId] int NOT NULL,
+        [AuthorId] int NOT NULL,
+        [Title] nvarchar(200) NOT NULL,
+        [Body] nvarchar(max) NOT NULL,
+        [IsPinned] bit NOT NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_Announcements] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Announcements_Courses_CourseId] FOREIGN KEY ([CourseId]) REFERENCES [Courses] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Announcements_Users_AuthorId] FOREIGN KEY ([AuthorId]) REFERENCES [Users] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    CREATE TABLE [Assignments] (
+        [Id] int NOT NULL IDENTITY,
+        [CourseId] int NOT NULL,
+        [TopicId] int NULL,
+        [Title] nvarchar(200) NOT NULL,
+        [Description] nvarchar(max) NOT NULL,
+        [AllowFrom] datetime2 NULL,
+        [DueAt] datetime2 NOT NULL,
+        [CutoffAt] datetime2 NULL,
+        [AllowFile] bit NOT NULL,
+        [AllowText] bit NOT NULL,
+        [MaxFiles] int NOT NULL,
+        [MaxBytes] bigint NOT NULL,
+        [MaxGrade] decimal(6,2) NOT NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_Assignments] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Assignments_Courses_CourseId] FOREIGN KEY ([CourseId]) REFERENCES [Courses] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Assignments_Topics_TopicId] FOREIGN KEY ([TopicId]) REFERENCES [Topics] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    CREATE TABLE [CourseResources] (
+        [Id] int NOT NULL IDENTITY,
+        [CourseId] int NOT NULL,
+        [TopicId] int NOT NULL,
+        [Kind] nvarchar(20) NOT NULL,
+        [Title] nvarchar(200) NOT NULL,
+        [Url] nvarchar(2000) NOT NULL,
+        [Description] nvarchar(2000) NOT NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_CourseResources] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_CourseResources_Courses_CourseId] FOREIGN KEY ([CourseId]) REFERENCES [Courses] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_CourseResources_Topics_TopicId] FOREIGN KEY ([TopicId]) REFERENCES [Topics] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    CREATE TABLE [GradeItems] (
+        [Id] int NOT NULL IDENTITY,
+        [CourseId] int NOT NULL,
+        [SourceType] nvarchar(20) NOT NULL,
+        [SourceId] int NOT NULL,
+        [Weight] decimal(6,2) NOT NULL,
+        CONSTRAINT [PK_GradeItems] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_GradeItems_Courses_CourseId] FOREIGN KEY ([CourseId]) REFERENCES [Courses] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    CREATE TABLE [AssignmentSubmissions] (
+        [Id] int NOT NULL IDENTITY,
+        [AssignmentId] int NOT NULL,
+        [StudentId] int NOT NULL,
+        [Text] nvarchar(max) NOT NULL,
+        [Status] nvarchar(20) NOT NULL,
+        [SubmittedAt] datetime2 NOT NULL,
+        [Grade] decimal(6,2) NULL,
+        [Feedback] nvarchar(max) NOT NULL,
+        [GradedAt] datetime2 NULL,
+        [GradedById] int NULL,
+        CONSTRAINT [PK_AssignmentSubmissions] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_AssignmentSubmissions_Assignments_AssignmentId] FOREIGN KEY ([AssignmentId]) REFERENCES [Assignments] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_AssignmentSubmissions_Users_GradedById] FOREIGN KEY ([GradedById]) REFERENCES [Users] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_AssignmentSubmissions_Users_StudentId] FOREIGN KEY ([StudentId]) REFERENCES [Users] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    CREATE TABLE [SubmissionFiles] (
+        [Id] int NOT NULL IDENTITY,
+        [SubmissionId] int NOT NULL,
+        [OriginalName] nvarchar(180) NOT NULL,
+        [StoredName] nvarchar(64) NOT NULL,
+        [SizeBytes] bigint NOT NULL,
+        [ContentType] nvarchar(150) NOT NULL,
+        CONSTRAINT [PK_SubmissionFiles] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_SubmissionFiles_AssignmentSubmissions_SubmissionId] FOREIGN KEY ([SubmissionId]) REFERENCES [AssignmentSubmissions] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_QuizAttempts_QuizId_StudentId_AttemptNo] ON [QuizAttempts] ([QuizId], [StudentId], [AttemptNo]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    CREATE INDEX [IX_Announcements_AuthorId] ON [Announcements] ([AuthorId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    CREATE INDEX [IX_Announcements_CourseId_CreatedAt] ON [Announcements] ([CourseId], [CreatedAt]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    CREATE INDEX [IX_Assignments_CourseId] ON [Assignments] ([CourseId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    CREATE INDEX [IX_Assignments_TopicId] ON [Assignments] ([TopicId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_AssignmentSubmissions_AssignmentId_StudentId] ON [AssignmentSubmissions] ([AssignmentId], [StudentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    CREATE INDEX [IX_AssignmentSubmissions_GradedById] ON [AssignmentSubmissions] ([GradedById]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    CREATE INDEX [IX_AssignmentSubmissions_StudentId] ON [AssignmentSubmissions] ([StudentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    CREATE INDEX [IX_CourseResources_CourseId] ON [CourseResources] ([CourseId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    CREATE INDEX [IX_CourseResources_TopicId] ON [CourseResources] ([TopicId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_GradeItems_CourseId_SourceType_SourceId] ON [GradeItems] ([CourseId], [SourceType], [SourceId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    CREATE INDEX [IX_SubmissionFiles_SubmissionId] ON [SubmissionFiles] ([SubmissionId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221174155_MoodleParityDot4'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261221174155_MoodleParityDot4', N'10.0.10');
+END;
+
+COMMIT;
+GO
+
