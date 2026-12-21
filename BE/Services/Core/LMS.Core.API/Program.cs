@@ -36,6 +36,9 @@ builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddLmsApplicationServices();
 var storageRoot = builder.Configuration["Storage:RootPath"] ?? "Uploads";
 builder.Services.AddSingleton<IFileStorage>(_ => new LocalFileStorage(Path.GetFullPath(storageRoot, builder.Environment.ContentRootPath), storageOptions));
+// Bài nộp bài tập lưu ở thư mục con riêng; không đi qua bộ trích xuất văn bản của học liệu.
+builder.Services.AddSingleton<ISubmissionStorage>(_ => new SubmissionFileStorage(
+    Path.Combine(Path.GetFullPath(storageRoot, builder.Environment.ContentRootPath), "submissions")));
 var aiMode = builder.AddLmsAiClient();
 builder.AddLmsRateLimiting();
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
