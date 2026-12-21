@@ -7,6 +7,10 @@ import { QuestionBank } from './Questions.jsx';
 import { LecturerQuizzes, StudentQuizzes } from './Quizzes.jsx';
 import { CourseResults } from './Results.jsx';
 import { CourseStatistics } from './Dashboard.jsx';
+import { CourseAnnouncements } from './Announcements.jsx';
+import { LecturerAssignments, StudentAssignments } from './Assignments.jsx';
+import { Gradebook } from './Gradebook.jsx';
+import { CourseResources } from './Resources.jsx';
 
 export function CourseWorkspace({
   token,
@@ -166,11 +170,19 @@ export function CourseWorkspace({
 }
 
 function CoursePage({ course, token, role, refreshCourses, initialTab, onTabChange }) {
-  const lecturerTabs = ['content', 'questions', 'quizzes', 'students', 'statistics'];
+  const lecturerTabs = [
+    'content',
+    'announcements',
+    'assignments',
+    'questions',
+    'quizzes',
+    'grades',
+    'students',
+    'statistics',
+  ];
+  const studentTabs = ['content', 'announcements', 'assignments', 'quizzes', 'grades'];
   const [tab, setTab] = useState(
-    (role === 'Lecturer' ? lecturerTabs : ['content', 'quizzes']).includes(initialTab)
-      ? initialTab
-      : 'content'
+    (role === 'Lecturer' ? lecturerTabs : studentTabs).includes(initialTab) ? initialTab : 'content'
   );
   function selectTab(key) {
     setTab(key);
@@ -218,8 +230,11 @@ function CoursePage({ course, token, role, refreshCourses, initialTab, onTabChan
   }
   const tabs = [
     ['content', 'Chủ đề & học liệu'],
+    ['announcements', 'Thông báo'],
+    ['assignments', 'Bài tập'],
     ...(role === 'Lecturer' ? [['questions', 'Ngân hàng câu hỏi']] : []),
     ['quizzes', 'Bài kiểm tra'],
+    ['grades', role === 'Lecturer' ? 'Sổ điểm' : 'Điểm'],
     ...(role === 'Lecturer'
       ? [
           ['students', 'Sinh viên & kết quả'],
@@ -313,15 +328,33 @@ function CoursePage({ course, token, role, refreshCourses, initialTab, onTabChan
         {resource.data && (
           <>
             {tab === 'content' && (
-              <LearningContent
-                courseId={course.id}
-                token={token}
-                role={role}
-                topics={resource.data.topics}
-                materials={resource.data.materials}
-                onChange={resource.reload}
-              />
+              <>
+                <LearningContent
+                  courseId={course.id}
+                  token={token}
+                  role={role}
+                  topics={resource.data.topics}
+                  materials={resource.data.materials}
+                  onChange={resource.reload}
+                />
+                <CourseResources
+                  courseId={course.id}
+                  token={token}
+                  role={role}
+                  topics={resource.data.topics}
+                />
+              </>
             )}
+            {tab === 'announcements' && (
+              <CourseAnnouncements courseId={course.id} token={token} role={role} />
+            )}
+            {tab === 'assignments' &&
+              (role === 'Lecturer' ? (
+                <LecturerAssignments courseId={course.id} token={token} topics={resource.data.topics} />
+              ) : (
+                <StudentAssignments courseId={course.id} token={token} />
+              ))}
+            {tab === 'grades' && <Gradebook courseId={course.id} token={token} role={role} />}
             {tab === 'questions' && role === 'Lecturer' && (
               <QuestionBank
                 courseId={course.id}
