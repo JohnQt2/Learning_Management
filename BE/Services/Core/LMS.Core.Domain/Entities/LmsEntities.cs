@@ -39,6 +39,14 @@ public sealed class Topic
     public int CourseId { get; set; }
     public Course Course { get; set; } = null!;
     public string Name { get; set; } = "";
+    // FR19, FR31: tóm tắt, thứ tự, ẩn/hiện và giới hạn truy cập theo ngày giờ hoặc theo điểm Quiz.
+    public string Summary { get; set; } = "";
+    public int SortOrder { get; set; }
+    public bool IsHidden { get; set; }
+    public DateTime? AvailableFrom { get; set; }
+    public DateTime? AvailableUntil { get; set; }
+    public int? RequiredQuizId { get; set; }
+    public decimal? RequiredScore { get; set; }
 }
 public sealed class LearningMaterial
 {
@@ -78,6 +86,10 @@ public sealed class Question
     public int? SourceStartCharacter { get; set; }
     public int? SourceEndCharacter { get; set; }
     public string Status { get; set; } = QuestionStatus.Draft;
+    /// <summary>Single (mặc định), Multi hoặc TrueFalse (FR29).</summary>
+    public string Type { get; set; } = QuestionType.Single;
+    public int? CategoryId { get; set; }
+    public QuestionCategory? Category { get; set; }
     public List<AnswerOption> Options { get; set; } = new();
 }
 public sealed class AnswerOption
@@ -145,6 +157,10 @@ public sealed class StudentAnswer
     public int SelectedOptionId { get; set; }
     public AnswerOption SelectedOption { get; set; } = null!;
     public bool IsCorrect { get; set; }
+    /// <summary>Câu nhiều đáp án: mọi phương án đã chọn, cách nhau bằng dấu phẩy; SelectedOptionId là phương án đầu.</summary>
+    public string SelectedOptionIds { get; set; } = "";
+    /// <summary>Giải thích AI cho câu làm sai (FR33), lưu lại để không gọi AI lặp.</summary>
+    public string? AiExplanation { get; set; }
 }
 public sealed class MaterialRecommendation
 {
@@ -254,4 +270,81 @@ public sealed class GradeItem
     public string SourceType { get; set; } = GradeSource.Quiz;
     public int SourceId { get; set; }
     public decimal Weight { get; set; }
+}
+
+/// <summary>Danh mục câu hỏi trong ngân hàng câu hỏi của khóa học (FR29).</summary>
+public sealed class QuestionCategory
+{
+    public int Id { get; set; }
+    public int CourseId { get; set; }
+    public Course Course { get; set; } = null!;
+    public string Name { get; set; } = "";
+}
+/// <summary>Thông báo trong hệ thống cho từng người dùng (FR27).</summary>
+public sealed class Notification
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public User User { get; set; } = null!;
+    public int? CourseId { get; set; }
+    public string Type { get; set; } = "";
+    public int? RefId { get; set; }
+    public string Message { get; set; } = "";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? ReadAt { get; set; }
+}
+/// <summary>Chủ đề thảo luận trong diễn đàn khóa học (FR28).</summary>
+public sealed class ForumThread
+{
+    public int Id { get; set; }
+    public int CourseId { get; set; }
+    public Course Course { get; set; } = null!;
+    public int AuthorId { get; set; }
+    public User Author { get; set; } = null!;
+    public string Title { get; set; } = "";
+    public bool IsHidden { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime LastPostAt { get; set; } = DateTime.UtcNow;
+    public List<ForumPost> Posts { get; set; } = new();
+}
+public sealed class ForumPost
+{
+    public int Id { get; set; }
+    public int ThreadId { get; set; }
+    public ForumThread Thread { get; set; } = null!;
+    public int AuthorId { get; set; }
+    public User Author { get; set; } = null!;
+    public string Body { get; set; } = "";
+    public bool IsHidden { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+/// <summary>Bật/tắt từng tính năng AI theo khóa học (FR37).</summary>
+public sealed class CourseAiSetting
+{
+    public int Id { get; set; }
+    public int CourseId { get; set; }
+    public Course Course { get; set; } = null!;
+    public string Feature { get; set; } = "";
+    public bool Enabled { get; set; }
+}
+/// <summary>Tóm tắt học liệu do AI tạo (FR34).</summary>
+public sealed class MaterialSummary
+{
+    public int Id { get; set; }
+    public int MaterialId { get; set; }
+    public LearningMaterial Material { get; set; } = null!;
+    public string Summary { get; set; } = "";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+/// <summary>Nhật ký gọi AI cho các tính năng ngoài sinh câu hỏi (NFR15): không lưu nội dung gửi đi.</summary>
+public sealed class AiUsageLog
+{
+    public int Id { get; set; }
+    public int? CourseId { get; set; }
+    public int UserId { get; set; }
+    public string Feature { get; set; } = "";
+    public string Status { get; set; } = "";
+    public int ProviderRequestCount { get; set; }
+    public long DurationMilliseconds { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
