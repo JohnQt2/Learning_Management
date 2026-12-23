@@ -27,6 +27,13 @@ public class LmsDbContext : DbContext
     public DbSet<AssignmentSubmission> AssignmentSubmissions => Set<AssignmentSubmission>();
     public DbSet<SubmissionFile> SubmissionFiles => Set<SubmissionFile>();
     public DbSet<GradeItem> GradeItems => Set<GradeItem>();
+    public DbSet<QuestionCategory> QuestionCategories => Set<QuestionCategory>();
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<ForumThread> ForumThreads => Set<ForumThread>();
+    public DbSet<ForumPost> ForumPosts => Set<ForumPost>();
+    public DbSet<CourseAiSetting> CourseAiSettings => Set<CourseAiSetting>();
+    public DbSet<MaterialSummary> MaterialSummaries => Set<MaterialSummary>();
+    public DbSet<AiUsageLog> AiUsageLogs => Set<AiUsageLog>();
 
     protected override void OnModelCreating(ModelBuilder m)
     {
@@ -52,6 +59,28 @@ public class LmsDbContext : DbContext
         m.Entity<Quiz>().Property(x => x.Status).HasMaxLength(20).IsConcurrencyToken();
         m.Entity<Quiz>().Property(x => x.Revision).HasDefaultValue(0).IsConcurrencyToken();
         m.Entity<Quiz>().Property(x => x.Description).HasMaxLength(2000).HasDefaultValue("");
+        m.Entity<Topic>().Property(x => x.Summary).HasMaxLength(2000).HasDefaultValue("");
+        m.Entity<Topic>().Property(x => x.SortOrder).HasDefaultValue(0);
+        m.Entity<Topic>().Property(x => x.IsHidden).HasDefaultValue(false);
+        m.Entity<Topic>().Property(x => x.RequiredScore).HasPrecision(5, 2);
+        m.Entity<Question>().Property(x => x.Type).HasMaxLength(20).HasDefaultValue(QuestionType.Single);
+        m.Entity<StudentAnswer>().Property(x => x.SelectedOptionIds).HasMaxLength(200).HasDefaultValue("");
+        m.Entity<StudentAnswer>().Property(x => x.AiExplanation).HasMaxLength(4000);
+        m.Entity<QuestionCategory>().Property(x => x.Name).HasMaxLength(100).IsRequired();
+        m.Entity<QuestionCategory>().HasIndex(x => new { x.CourseId, x.Name }).IsUnique();
+        m.Entity<Notification>().Property(x => x.Type).HasMaxLength(30).IsRequired();
+        m.Entity<Notification>().Property(x => x.Message).HasMaxLength(500).IsRequired();
+        m.Entity<Notification>().HasIndex(x => new { x.UserId, x.ReadAt });
+        m.Entity<ForumThread>().Property(x => x.Title).HasMaxLength(200).IsRequired();
+        m.Entity<ForumThread>().HasIndex(x => new { x.CourseId, x.LastPostAt });
+        m.Entity<ForumPost>().Property(x => x.Body).HasMaxLength(10000).IsRequired();
+        m.Entity<CourseAiSetting>().Property(x => x.Feature).HasMaxLength(20).IsRequired();
+        m.Entity<CourseAiSetting>().HasIndex(x => new { x.CourseId, x.Feature }).IsUnique();
+        m.Entity<MaterialSummary>().Property(x => x.Summary).HasMaxLength(6000).IsRequired();
+        m.Entity<MaterialSummary>().HasIndex(x => x.MaterialId).IsUnique();
+        m.Entity<AiUsageLog>().Property(x => x.Feature).HasMaxLength(20).IsRequired();
+        m.Entity<AiUsageLog>().Property(x => x.Status).HasMaxLength(20).IsRequired();
+        m.Entity<AiUsageLog>().HasIndex(x => x.CreatedAt);
         m.Entity<Quiz>().Property(x => x.MaxAttempts).HasDefaultValue(1);
         m.Entity<Quiz>().Property(x => x.GradingMethod).HasMaxLength(20).HasDefaultValue(GradingMethod.Highest);
         m.Entity<Quiz>().Property(x => x.PassGrade).HasPrecision(5, 2);
