@@ -74,7 +74,8 @@ app.MapGet("/api/health", () => Results.Ok(new
     status = "ok", provider, version = "1.1.0",
     aiEnabled = aiMode.Equals("Gemini", StringComparison.OrdinalIgnoreCase) &&
         !string.IsNullOrWhiteSpace(app.Configuration["Ai:GeminiApiKey"]),
-    aiMode = app.Environment.IsDevelopment() ? aiMode : null
+    aiMode = app.Environment.IsDevelopment() ? aiMode : null,
+    selfRegistration = app.Configuration.GetValue("Auth:AllowSelfRegistration", true)
 }));
 app.MapGet("/api/health/ready", async (LmsDbContext db, CancellationToken ct) =>
 {
@@ -101,6 +102,9 @@ if (builder.Configuration.GetValue("Demo:Seed", false))
     using var scope = app.Services.CreateScope();
     await DemoSeeder.SeedAsync(scope.ServiceProvider.GetRequiredService<LmsDbContext>(),
         builder.Configuration["Demo:Password"] ?? "");
+    // Khóa mẫu DEMO-MOODLE để kiểm thử thủ công; bật riêng bằng Demo__SeedCourse=true.
+    if (builder.Configuration.GetValue("Demo:SeedCourse", false))
+        await DemoCourseSeeder.SeedAsync(scope.ServiceProvider.GetRequiredService<LmsDbContext>(), builder.Configuration["Demo:Password"] ?? "");
 }
 if (!string.IsNullOrWhiteSpace(builder.Configuration["Bootstrap:AdminUsername"]))
 {
