@@ -66,3 +66,37 @@ public static class GradeSource
     public const string Assignment = "Assignment";
     public static bool IsValid(string? value) => value is Quiz or Assignment;
 }
+
+/// <summary>Loại câu hỏi (cột Questions.Type, FR29).</summary>
+public static class QuestionType
+{
+    /// <summary>Một đáp án đúng trong 4 phương án (loại mặc định, dữ liệu cũ).</summary>
+    public const string Single = "Single";
+    /// <summary>Nhiều đáp án đúng trong 4–6 phương án; chấm đúng khi chọn đúng toàn bộ.</summary>
+    public const string Multi = "Multi";
+    /// <summary>Đúng/Sai: 2 phương án, một đáp án đúng.</summary>
+    public const string TrueFalse = "TrueFalse";
+    public static bool IsValid(string? value) => value is Single or Multi or TrueFalse;
+}
+
+/// <summary>Tính năng AI bật/tắt theo khóa học (bảng CourseAiSettings, FR37).</summary>
+public static class AiFeature
+{
+    public const string Questions = "Questions";
+    public const string Summary = "Summary";
+    public const string Explain = "Explain";
+    public const string Feedback = "Feedback";
+    public static readonly string[] All = { Questions, Summary, Explain, Feedback };
+    /// <summary>Sinh câu hỏi đã có từ trước nên bật sẵn; các tính năng mới tắt mặc định (NFR15).</summary>
+    public static bool DefaultEnabled(string feature) => feature == Questions;
+}
+
+/// <summary>Loại thông báo trong hệ thống (bảng Notifications, FR27).</summary>
+public static class NotificationType
+{
+    public const string Announcement = "Announcement";
+    public const string Assignment = "Assignment";
+    public const string Graded = "Graded";
+    public const string Quiz = "Quiz";
+    public const string ForumReply = "ForumReply";
+}
