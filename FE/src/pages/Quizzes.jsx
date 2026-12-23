@@ -1,7 +1,16 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { Empty, Field, LoadState, Notice, Panel, Tag, useAction, useLoad } from '../shared.jsx';
-import { formatTime, QUIZ_STATUS, submissionAnswers } from '../utils.js';
+import {
+  apiTimestamp,
+  formatCountdown,
+  formatTime,
+  fromLocalInput,
+  GRADING_METHODS,
+  QUIZ_STATUS,
+  submissionAnswers,
+  toLocalInput,
+} from '../utils.js';
 import { ResultDetail } from './Results.jsx';
 
 export function LecturerQuizzes({ courseId, token, quizzes, questions, onChange }) {
@@ -56,6 +65,7 @@ export function LecturerQuizzes({ courseId, token, quizzes, questions, onChange 
                     #{quiz.id} · {quiz.questionCount ?? 0} câu hỏi ·{' '}
                     {quiz.status === 'Draft' ? 'Chưa phát hành' : formatTime(quiz.publishedAt)}
                   </small>
+                  <small>{settingsSummary(quiz.settings)}</small>
                 </div>
                 <Tag ok={quiz.status === 'Published'}>{QUIZ_STATUS[quiz.status] || quiz.status}</Tag>
                 <button className="btn outline" disabled={action.busy} onClick={() => setSelectedId(quiz.id)}>
@@ -79,6 +89,150 @@ export function LecturerQuizzes({ courseId, token, quizzes, questions, onChange 
         />
       )}
     </>
+  );
+}
+
+export function settingsSummary(settings) {
+  if (!settings) return '';
+  const parts = [
+    settings.timeLimitMinutes ? `${settings.timeLimitMinutes} phút` : 'không giới hạn thời gian',
+    `${settings.maxAttempts} lượt (${GRADING_METHODS[settings.gradingMethod] || settings.gradingMethod})`,
+  ];
+  if (settings.openAt) parts.push(`mở ${formatTime(settings.openAt)}`);
+  if (settings.closeAt) parts.push(`đóng ${formatTime(settings.closeAt)}`);
+  if (settings.passGrade != null) parts.push(`điểm đạt ${settings.passGrade}`);
+  return parts.join(' · ');
+}
+
+const settingsForm = settings => ({
+  openAt: toLocalInput(settings?.openAt),
+  closeAt: toLocalInput(settings?.closeAt),
+  timeLimitMinutes: settings?.timeLimitMinutes ?? '',
+  maxAttempts: settings?.maxAttempts ?? 1,
+  gradingMethod: settings?.gradingMethod || 'Highest',
+  passGrade: settings?.passGrade ?? '',
+  shuffleQuestions: !!settings?.shuffleQuestions,
+  shuffleOptions: !!settings?.shuffleOptions,
+  reviewShowDetails: settings?.reviewShowDetails ?? true,
+  reviewShowAnswers: settings?.reviewShowAnswers ?? true,
+});
+
+// Cấu hình Quiz theo Moodle: thời gian, số lượt, cách tính điểm, điểm đạt, trộn câu, tùy chọn xem lại.
+function QuizSettingsForm({ quiz, token, onChange }) {
+  const [form, setForm] = useState(() => settingsForm(quiz.settings));
+  const action = useAction();
+  const set = patch => setForm(previous => ({ ...previous, ...patch }));
+  async function save(event) {
+    event.preventDefault();
+    await action.run(async () => {
+      const settings = {
+        openAt: fromLocalInput(form.openAt),
+        closeAt: fromLocalInput(form.closeAt),
+        timeLimitMinutes: form.timeLimitMinutes === '' ? null : Number(form.timeLimitMinutes),
+        maxAttempts: Number(form.maxAttempts),
+        gradingMethod: form.gradingMethod,
+        passGrade: form.passGrade === '' ? null : Number(form.passGrade),
+        shuffleQuestions: form.shuffleQuestions,
+        shuffleOptions: form.shuffleOptions,
+        reviewShowDetails: form.reviewShowDetails,
+        reviewShowAnswers: form.reviewShowDetails && form.reviewShowAnswers,
+      };
+      await api(`/api/quizzes/${quiz.id}/settings`, {
+        token,
+        method: 'PUT',
+        body: { settings, expectedRevision: quiz.revision },
+      });
+      onChange();
+    }, 'Đã lưu cấu hình bài kiểm tra.');
+  }
+  return (
+    <form onSubmit={save} className="section-gap settings-box">
+      <h3>Cấu hình làm bài</h3>
+      <Notice {...action} />
+      <fieldset className="formgrid" disabled={action.busy}>
+        <Field label="Mở bài từ (để trống = mở ngay khi phát hành)">
+          <input type="datetime-local" value={form.openAt} onChange={e => set({ openAt: e.target.value })} />
+        </Field>
+        <Field label="Đóng bài lúc (để trống = mở đến khi giảng viên đóng)">
+          <input
+            type="datetime-local"
+            value={form.closeAt}
+            onChange={e => set({ closeAt: e.target.value })}
+          />
+        </Field>
+        <Field label="Giới hạn thời gian (phút, để trống = không giới hạn)">
+          <input
+            type="number"
+            min={1}
+            max={600}
+            value={form.timeLimitMinutes}
+            onChange={e => set({ timeLimitMinutes: e.target.value })}
+          />
+        </Field>
+        <Field label="Số lượt làm">
+          <input
+            type="number"
+            min={1}
+            max={10}
+            value={form.maxAttempts}
+            onChange={e => set({ maxAttempts: e.target.value })}
+          />
+        </Field>
+        <Field label="Cách tính điểm khi làm nhiều lượt">
+          <select value={form.gradingMethod} onChange={e => set({ gradingMethod: e.target.value })}>
+            {Object.entries(GRADING_METHODS).map(([key, text]) => (
+              <option key={key} value={key}>
+                {text}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Điểm đạt (thang 10, để trống = không đặt)">
+          <input
+            type="number"
+            min={0}
+            max={10}
+            step={0.25}
+            value={form.passGrade}
+            onChange={e => set({ passGrade: e.target.value })}
+          />
+        </Field>
+        <label className="checkboxline">
+          <input
+            type="checkbox"
+            checked={form.shuffleQuestions}
+            onChange={e => set({ shuffleQuestions: e.target.checked })}
+          />
+          <span>Trộn thứ tự câu hỏi</span>
+        </label>
+        <label className="checkboxline">
+          <input
+            type="checkbox"
+            checked={form.shuffleOptions}
+            onChange={e => set({ shuffleOptions: e.target.checked })}
+          />
+          <span>Trộn thứ tự đáp án</span>
+        </label>
+        <label className="checkboxline">
+          <input
+            type="checkbox"
+            checked={form.reviewShowDetails}
+            onChange={e => set({ reviewShowDetails: e.target.checked })}
+          />
+          <span>Sau khi nộp, sinh viên xem đúng/sai từng câu</span>
+        </label>
+        <label className="checkboxline">
+          <input
+            type="checkbox"
+            disabled={!form.reviewShowDetails}
+            checked={form.reviewShowDetails && form.reviewShowAnswers}
+            onChange={e => set({ reviewShowAnswers: e.target.checked })}
+          />
+          <span>Sau khi nộp, sinh viên xem đáp án đúng và giải thích</span>
+        </label>
+        <button className="btn outline">Lưu cấu hình</button>
+      </fieldset>
+    </form>
   );
 }
 
@@ -226,6 +380,7 @@ function AuthoringForm({ quiz, token, questions, onChange }) {
           </div>
         </>
       )}
+      {quiz.status !== 'Closed' && <QuizSettingsForm quiz={quiz} token={token} onChange={onChange} />}
       <h3>{quiz.status === 'Draft' ? 'Câu hỏi đang chọn' : 'Câu hỏi trong bài kiểm tra'}</h3>
       {(quiz.status === 'Draft'
         ? approved.filter(question => form.questionIds.includes(question.id))
@@ -259,61 +414,114 @@ export function StudentQuizzes({ token, quizzes }) {
   async function open(quizId) {
     await action.run(async () => {
       const quiz = await api(`/api/quizzes/${quizId}`, { token });
-      setTaking(quiz);
+      setTaking({ ...quiz, clockOffset: apiTimestamp(quiz.info?.serverTime) - Date.now() || 0 });
       setAnswers({});
       setResultId(null);
     });
   }
-  async function submit(event) {
-    event.preventDefault();
+  async function start() {
     await action.run(async () => {
-      const payload = submissionAnswers(taking, answers);
-      const data = await api(`/api/quizzes/${taking.id}/submit`, {
-        token,
-        method: 'POST',
-        body: { answers: payload },
-      });
-      setTaking(null);
-      setAnswers({});
-      setResultId(data.attemptId);
-      attempts.reload();
-    }, 'Nộp bài thành công. Điểm đã được tính và lưu trên máy chủ.');
+      const quiz = await api(`/api/quizzes/${taking.id}/start`, { token, method: 'POST' });
+      setTaking({ ...quiz, clockOffset: apiTimestamp(quiz.info?.serverTime) - Date.now() || 0 });
+    }, 'Đã bắt đầu làm bài. Đồng hồ tính theo giờ máy chủ.');
+  }
+  async function submit(event, automatic = false) {
+    event?.preventDefault();
+    await action.run(
+      async () => {
+        // Quiz có giới hạn thời gian cho nộp thiếu (câu bỏ trống tính sai); Quiz thường phải trả lời đủ.
+        const payload = taking.info?.attemptId
+          ? taking.questions
+              .filter(question => answers[question.id])
+              .map(question => ({ questionId: question.id, selectedOptionId: Number(answers[question.id]) }))
+          : submissionAnswers(taking, answers);
+        if (taking.info?.attemptId && !automatic && payload.length < taking.questions.length) {
+          if (
+            !window.confirm(
+              `Còn ${taking.questions.length - payload.length} câu chưa trả lời (tính sai). Vẫn nộp?`
+            )
+          )
+            throw new Error('Chưa nộp bài.');
+        }
+        const data = await api(`/api/quizzes/${taking.id}/submit`, {
+          token,
+          method: 'POST',
+          body: { answers: payload },
+        });
+        setTaking(null);
+        setAnswers({});
+        setResultId(data.attemptId);
+        attempts.reload();
+        return data;
+      },
+      data =>
+        `${automatic ? 'Hết giờ, bài đã được tự động nộp. ' : 'Nộp bài thành công. '}Lượt ${data.attemptNo}: ${data.score}/10` +
+        (data.passed == null ? '.' : data.passed ? ' (đạt).' : ' (chưa đạt).')
+    );
   }
   return (
     <>
-      <Panel title="Bài kiểm tra" subtitle="Mỗi bài được nộp một lần. Chọn đủ đáp án trước khi nộp.">
+      <Panel
+        title="Bài kiểm tra"
+        subtitle="Mỗi bài có số lượt làm, thời gian và giờ mở/đóng do giảng viên đặt. Bài có giới hạn thời gian sẽ tự nộp khi hết giờ."
+      >
         <Notice {...action} />
         <LoadState resource={attempts}>
           {attempts.data && (
             <div className="itemlist">
               {quizzes.length ? (
                 quizzes.map(quiz => {
-                  const attempt = attempts.data.find(item => item.quizId === quiz.id);
+                  const mine = attempts.data.filter(item => item.quizId === quiz.id);
+                  const latest = mine[0];
+                  const settings = quiz.settings || { maxAttempts: 1 };
+                  const left = settings.maxAttempts - mine.length;
+                  const notOpen = settings.openAt && apiTimestamp(settings.openAt) > Date.now();
+                  const closed =
+                    quiz.status === 'Closed' ||
+                    (settings.closeAt && apiTimestamp(settings.closeAt) < Date.now());
+                  const canTake = left > 0 && !closed && !notOpen;
                   return (
                     <div className="item" key={quiz.id}>
                       <div>
                         <b>{quiz.title}</b>
                         <small>{quiz.description || `${quiz.questionCount ?? 0} câu hỏi`}</small>
-                        {quiz.status === 'Closed' && <small>Bài kiểm tra đã đóng</small>}
+                        <small>{settingsSummary(quiz.settings)}</small>
+                        <small>
+                          Đã làm {mine.length}/{settings.maxAttempts} lượt
+                          {mine.length > 0 &&
+                            ` · điểm cao nhất ${Math.max(...mine.map(item => item.score))}/10`}
+                        </small>
+                        {closed && <small>Bài kiểm tra đã đóng</small>}
+                        {notOpen && <small>Chưa tới giờ mở</small>}
                       </div>
-                      <button
-                        className="btn outline"
-                        disabled={
-                          action.busy ||
-                          attempts.loading ||
-                          !!taking ||
-                          (!attempt && quiz.status === 'Closed')
-                        }
-                        onClick={() => (attempt ? (setResultId(attempt.id), setTaking(null)) : open(quiz.id))}
-                      >
-                        {attempt
-                          ? 'Xem kết quả'
-                          : quiz.status === 'Closed'
-                            ? 'Đã đóng'
-                            : taking?.id === quiz.id
-                              ? 'Đang làm bài'
-                              : 'Làm bài'}
-                      </button>
+                      <div className="stack">
+                        {latest && (
+                          <button
+                            className="btn outline"
+                            disabled={action.busy}
+                            onClick={() => (setResultId(latest.id), setTaking(null))}
+                          >
+                            Xem kết quả lượt {latest.attemptNo}
+                          </button>
+                        )}
+                        {(canTake || !latest) && (
+                          <button
+                            className="btn primary"
+                            disabled={action.busy || attempts.loading || !!taking || !canTake}
+                            onClick={() => open(quiz.id)}
+                          >
+                            {closed
+                              ? 'Đã đóng'
+                              : notOpen
+                                ? 'Chưa mở'
+                                : taking?.id === quiz.id
+                                  ? 'Đang làm bài'
+                                  : latest
+                                    ? `Làm lại (còn ${left} lượt)`
+                                    : 'Làm bài'}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   );
                 })
@@ -323,14 +531,45 @@ export function StudentQuizzes({ token, quizzes }) {
             </div>
           )}
         </LoadState>
-        {taking && (
+        {taking && !taking.questions.length && taking.info?.requiresStart && (
+          <div className="stack quiz-take">
+            <h3>{taking.title}</h3>
+            {taking.description && <p>{taking.description}</p>}
+            <p>
+              Thời gian làm bài: <b>{taking.info.timeLimitMinutes} phút</b>, tính từ lúc bấm Bắt đầu. Lượt{' '}
+              {taking.info.attemptsUsed + 1}/{taking.info.maxAttempts}.
+              {taking.info.closeAt && ` Bài đóng lúc ${formatTime(taking.info.closeAt)}.`}
+            </p>
+            <p className="muted">
+              Hết giờ bài sẽ tự nộp; câu chưa trả lời tính sai. Không đóng trình duyệt khi đang làm.
+            </p>
+            <div className="actions">
+              <button className="btn primary" disabled={action.busy} onClick={start}>
+                Bắt đầu làm bài
+              </button>
+              <button className="btn outline" onClick={() => setTaking(null)}>
+                Để sau
+              </button>
+            </div>
+          </div>
+        )}
+        {taking && taking.questions.length > 0 && (
           <form className="stack quiz-take" onSubmit={submit}>
             <fieldset className="stack" disabled={action.busy}>
               <h3>{taking.title}</h3>
+              {taking.info?.deadlineAt && (
+                <Countdown
+                  deadline={taking.info.deadlineAt}
+                  offset={taking.clockOffset}
+                  onExpire={() => submit(null, true)}
+                />
+              )}
               {taking.description && <p>{taking.description}</p>}
               <p className="muted">
-                Đã trả lời {Object.keys(answers).length}/{taking.questions.length} câu. Lựa chọn chưa nộp sẽ
-                mất khi đóng bài, rời màn hình hoặc làm mới trang.
+                Đã trả lời {Object.keys(answers).length}/{taking.questions.length} câu.
+                {taking.info?.attemptId
+                  ? ' Nếu lỡ tải lại trang, bấm Làm bài để tiếp tục đúng lượt này (lựa chọn chưa nộp sẽ mất).'
+                  : ' Lựa chọn chưa nộp sẽ mất khi đóng bài, rời màn hình hoặc làm mới trang.'}
               </p>
               {taking.questions.map((question, index) => (
                 <fieldset className="question-item" key={question.id}>
@@ -340,7 +579,7 @@ export function StudentQuizzes({ token, quizzes }) {
                   {question.options.map(option => (
                     <label className="checkboxline" key={option.id}>
                       <input
-                        required
+                        required={!taking.info?.attemptId}
                         type="radio"
                         name={`quiz-question-${question.id}`}
                         checked={answers[question.id] === option.id}
@@ -353,16 +592,18 @@ export function StudentQuizzes({ token, quizzes }) {
               ))}
               <div className="actions">
                 <button className="btn primary">Nộp bài</button>
-                <button
-                  className="btn outline"
-                  type="button"
-                  onClick={() => {
-                    setTaking(null);
-                    setAnswers({});
-                  }}
-                >
-                  Đóng bài chưa nộp
-                </button>
+                {!taking.info?.attemptId && (
+                  <button
+                    className="btn outline"
+                    type="button"
+                    onClick={() => {
+                      setTaking(null);
+                      setAnswers({});
+                    }}
+                  >
+                    Đóng bài chưa nộp
+                  </button>
+                )}
               </div>
             </fieldset>
           </form>
@@ -370,5 +611,30 @@ export function StudentQuizzes({ token, quizzes }) {
       </Panel>
       {resultId && <ResultDetail key={resultId} token={token} attemptId={resultId} />}
     </>
+  );
+}
+
+// Đồng hồ đếm ngược theo giờ máy chủ (offset = giờ máy chủ - giờ máy người dùng lúc tải đề).
+function Countdown({ deadline, offset, onExpire }) {
+  const end = apiTimestamp(deadline);
+  const [now, setNow] = useState(() => Date.now() + offset);
+  const fired = useRef(false);
+  const expire = useRef(onExpire);
+  expire.current = onExpire;
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now() + offset), 500);
+    return () => clearInterval(timer);
+  }, [offset]);
+  const remaining = end - now;
+  useEffect(() => {
+    if (remaining <= 0 && !fired.current) {
+      fired.current = true;
+      expire.current();
+    }
+  }, [remaining]);
+  return (
+    <p className={`countdown ${remaining < 60_000 ? 'urgent' : ''}`} role="timer" aria-live="off">
+      Thời gian còn lại: <b>{formatCountdown(remaining)}</b>
+    </p>
   );
 }

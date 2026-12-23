@@ -125,3 +125,17 @@ export async function readMaterial(id, token, signal) {
   if (blob.type.startsWith('text/')) return { kind: 'text', text: await blob.text() };
   throw new ApiError('Định dạng này hỗ trợ xem nội dung trích xuất hoặc tải tệp gốc.');
 }
+
+// Tải tệp bất kỳ từ API (bài nộp, ZIP bài nộp, sổ điểm Excel) bằng token hiện tại.
+export async function downloadFile(path, token, fallbackName) {
+  const response = await request(path, { token });
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = contentDispositionFilename(response.headers.get('Content-Disposition')) || fallbackName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

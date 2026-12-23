@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { Empty, LoadState, Panel, Tag, useLoad } from '../shared.jsx';
 import { formatScore, formatTime } from '../utils.js';
 import { AttemptList, RecommendationList, ResultDetail } from './Results.jsx';
+import { Timeline } from './Timeline.jsx';
 
 function Metrics({ items }) {
   return (
@@ -51,6 +52,7 @@ export function StudentDashboard({ token, onOpenCourse }) {
               ]}
             />
           </Panel>
+          <Timeline token={token} onOpenCourse={onOpenCourse} />
           <Panel
             title="Tiến độ theo khóa học"
             subtitle="Tỷ lệ hoàn thành Quiz đã công bố; chưa đo thời gian đọc học liệu."
@@ -137,51 +139,54 @@ export function StudentDashboard({ token, onOpenCourse }) {
 export function LecturerDashboard({ token, onOpenCourse }) {
   const courses = useLoad(signal => api('/api/courses', { token, signal }), [token]);
   return (
-    <Panel title="Tổng quan giảng dạy" subtitle="Các khóa học do bạn quản lý và lượt tham gia thực tế.">
-      <LoadState resource={courses}>
-        {courses.data && (
-          <>
-            <button className="btn outline refresh" disabled={courses.loading} onClick={courses.reload}>
-              Cập nhật
-            </button>
-            <Metrics
-              items={[
-                ['Khóa học đang quản lý', courses.data.length],
-                [
-                  'Lượt tham gia',
-                  courses.data.reduce((total, course) => total + (course.enrollmentCount ?? 0), 0),
-                  'Một sinh viên có thể tham gia nhiều khóa học.',
-                ],
-              ]}
-            />
-            <div className="itemlist">
-              {courses.data.length ? (
-                courses.data.map(course => (
-                  <div className="item" key={course.id}>
-                    <div>
-                      <b>
-                        {course.code} · {course.title}
-                      </b>
-                      <small>{course.enrollmentCount} sinh viên tham gia</small>
+    <>
+      <Panel title="Tổng quan giảng dạy" subtitle="Các khóa học do bạn quản lý và lượt tham gia thực tế.">
+        <LoadState resource={courses}>
+          {courses.data && (
+            <>
+              <button className="btn outline refresh" disabled={courses.loading} onClick={courses.reload}>
+                Cập nhật
+              </button>
+              <Metrics
+                items={[
+                  ['Khóa học đang quản lý', courses.data.length],
+                  [
+                    'Lượt tham gia',
+                    courses.data.reduce((total, course) => total + (course.enrollmentCount ?? 0), 0),
+                    'Một sinh viên có thể tham gia nhiều khóa học.',
+                  ],
+                ]}
+              />
+              <div className="itemlist">
+                {courses.data.length ? (
+                  courses.data.map(course => (
+                    <div className="item" key={course.id}>
+                      <div>
+                        <b>
+                          {course.code} · {course.title}
+                        </b>
+                        <small>{course.enrollmentCount} sinh viên tham gia</small>
+                      </div>
+                      <div className="actions">
+                        <button className="btn outline" onClick={() => onOpenCourse(course.id)}>
+                          Quản lý nội dung
+                        </button>
+                        <button className="btn primary" onClick={() => onOpenCourse(course.id, 'statistics')}>
+                          Xem thống kê
+                        </button>
+                      </div>
                     </div>
-                    <div className="actions">
-                      <button className="btn outline" onClick={() => onOpenCourse(course.id)}>
-                        Quản lý nội dung
-                      </button>
-                      <button className="btn primary" onClick={() => onOpenCourse(course.id, 'statistics')}>
-                        Xem thống kê
-                      </button>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <Empty>Bạn chưa quản lý khóa học nào. Mở Khóa học để tạo khóa học đầu tiên.</Empty>
-              )}
-            </div>
-          </>
-        )}
-      </LoadState>
-    </Panel>
+                  ))
+                ) : (
+                  <Empty>Bạn chưa quản lý khóa học nào. Mở Khóa học để tạo khóa học đầu tiên.</Empty>
+                )}
+              </div>
+            </>
+          )}
+        </LoadState>
+      </Panel>
+      <Timeline token={token} onOpenCourse={onOpenCourse} />
+    </>
   );
 }
 

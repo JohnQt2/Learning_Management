@@ -98,6 +98,17 @@ public sealed class Quiz
     public string Description { get; set; } = "";
     public string Status { get; set; } = QuizStatus.Draft;
     public DateTime? PublishedAt { get; set; }
+    // Cấu hình theo Moodle (FR24). Giá trị mặc định giữ đúng hành vi cũ: không giới hạn giờ, 1 lượt, xem đủ kết quả.
+    public DateTime? OpenAt { get; set; }
+    public DateTime? CloseAt { get; set; }
+    public int? TimeLimitMinutes { get; set; }
+    public int MaxAttempts { get; set; } = 1;
+    public string GradingMethod { get; set; } = LMS.Constants.GradingMethod.Highest;
+    public decimal? PassGrade { get; set; }
+    public bool ShuffleQuestions { get; set; }
+    public bool ShuffleOptions { get; set; }
+    public bool ReviewShowDetails { get; set; } = true;
+    public bool ReviewShowAnswers { get; set; } = true;
     public List<QuizQuestion> QuizQuestions { get; set; } = new();
 }
 public sealed class QuizQuestion
@@ -117,6 +128,11 @@ public sealed class QuizAttempt
     public string Status { get; set; } = AttemptStatus.Submitted;
     public decimal Score { get; set; }
     public DateTime SubmittedAt { get; set; } = DateTime.UtcNow;
+    /// <summary>Lượt làm thứ mấy của sinh viên với Quiz này (bắt đầu từ 1).</summary>
+    public int AttemptNo { get; set; } = 1;
+    public DateTime? StartedAt { get; set; }
+    /// <summary>Hạn nộp của lượt làm theo giờ máy chủ (UTC); null khi Quiz không giới hạn thời gian.</summary>
+    public DateTime? DeadlineAt { get; set; }
     public List<StudentAnswer> StudentAnswers { get; set; } = new();
 }
 public sealed class StudentAnswer
@@ -152,4 +168,90 @@ public sealed class AIGenerationLog
     public int? ProviderRequestCount { get; set; }
     public long? DurationMilliseconds { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>Thông báo của giảng viên trong khóa học (Announcements của Moodle, FR20).</summary>
+public sealed class Announcement
+{
+    public int Id { get; set; }
+    public int CourseId { get; set; }
+    public Course Course { get; set; } = null!;
+    public int AuthorId { get; set; }
+    public User Author { get; set; } = null!;
+    public string Title { get; set; } = "";
+    public string Body { get; set; } = "";
+    public bool IsPinned { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+/// <summary>Tài nguyên dạng liên kết hoặc video gắn vào chủ đề (URL/Page của Moodle, FR19).</summary>
+public sealed class CourseResource
+{
+    public int Id { get; set; }
+    public int CourseId { get; set; }
+    public Course Course { get; set; } = null!;
+    public int TopicId { get; set; }
+    public Topic Topic { get; set; } = null!;
+    public string Kind { get; set; } = ResourceKind.Url;
+    public string Title { get; set; } = "";
+    public string Url { get; set; } = "";
+    public string Description { get; set; } = "";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+/// <summary>Bài tập nộp tệp/văn bản (Assignment của Moodle, FR21).</summary>
+public sealed class Assignment
+{
+    public int Id { get; set; }
+    public int CourseId { get; set; }
+    public Course Course { get; set; } = null!;
+    public int? TopicId { get; set; }
+    public Topic? Topic { get; set; }
+    public string Title { get; set; } = "";
+    public string Description { get; set; } = "";
+    public DateTime? AllowFrom { get; set; }
+    public DateTime DueAt { get; set; }
+    public DateTime? CutoffAt { get; set; }
+    public bool AllowFile { get; set; } = true;
+    public bool AllowText { get; set; }
+    public int MaxFiles { get; set; } = 1;
+    public long MaxBytes { get; set; } = 5_000_000;
+    public decimal MaxGrade { get; set; } = 10m;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public List<AssignmentSubmission> Submissions { get; set; } = new();
+}
+public sealed class AssignmentSubmission
+{
+    public int Id { get; set; }
+    public int AssignmentId { get; set; }
+    public Assignment Assignment { get; set; } = null!;
+    public int StudentId { get; set; }
+    public User Student { get; set; } = null!;
+    public string Text { get; set; } = "";
+    public string Status { get; set; } = SubmissionStatus.Submitted;
+    public DateTime SubmittedAt { get; set; } = DateTime.UtcNow;
+    public decimal? Grade { get; set; }
+    public string Feedback { get; set; } = "";
+    public DateTime? GradedAt { get; set; }
+    public int? GradedById { get; set; }
+    public User? GradedBy { get; set; }
+    public List<SubmissionFile> Files { get; set; } = new();
+}
+public sealed class SubmissionFile
+{
+    public int Id { get; set; }
+    public int SubmissionId { get; set; }
+    public AssignmentSubmission Submission { get; set; } = null!;
+    public string OriginalName { get; set; } = "";
+    public string StoredName { get; set; } = "";
+    public long SizeBytes { get; set; }
+    public string ContentType { get; set; } = "";
+}
+/// <summary>Trọng số một cột điểm (Quiz hoặc bài tập) trong sổ điểm khóa học (FR26).</summary>
+public sealed class GradeItem
+{
+    public int Id { get; set; }
+    public int CourseId { get; set; }
+    public Course Course { get; set; } = null!;
+    public string SourceType { get; set; } = GradeSource.Quiz;
+    public int SourceId { get; set; }
+    public decimal Weight { get; set; }
 }

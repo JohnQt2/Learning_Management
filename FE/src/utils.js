@@ -117,7 +117,16 @@ export const QUESTION_STATUS = { Draft: 'Draft', Approved: 'Approved', Rejected:
 // Đường dẫn theo trang bằng hash, ví dụ #/courses/12/quizzes. Không cần thêm thư viện router;
 // làm mới trang (F5) hoặc gửi link vẫn mở đúng màn hình.
 export const VIEWS = ['dashboard', 'courses', 'history', 'recommendations', 'profile', 'admin'];
-export const COURSE_TABS = ['content', 'questions', 'quizzes', 'students', 'statistics'];
+export const COURSE_TABS = [
+  'content',
+  'announcements',
+  'assignments',
+  'questions',
+  'quizzes',
+  'grades',
+  'students',
+  'statistics',
+];
 export const ROLE_VIEWS = {
   Admin: ['admin', 'profile'],
   Lecturer: ['dashboard', 'courses', 'profile'],
@@ -140,3 +149,34 @@ export function routeForRole(route, role) {
   const allowed = ROLE_VIEWS[role] || [];
   return allowed.includes(route.view) ? route : { view: allowed[0] || '', courseId: '', tab: '' };
 }
+
+// Ô nhập datetime-local dùng giờ máy người dùng; API nhận và trả giờ UTC.
+export function toLocalInput(value) {
+  const timestamp = apiTimestamp(value);
+  if (!Number.isFinite(timestamp)) return '';
+  const date = new Date(timestamp);
+  const pad = number => String(number).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+export function fromLocalInput(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? date.toISOString() : null;
+}
+export function formatBytes(bytes) {
+  if (!Number.isFinite(bytes)) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1_000_000) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / 1_000_000).toFixed(1)} MB`;
+}
+// Thời gian còn lại dạng mm:ss hoặc h:mm:ss cho đồng hồ làm Quiz.
+export function formatCountdown(milliseconds) {
+  const total = Math.max(0, Math.floor(milliseconds / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  const pad = number => String(number).padStart(2, '0');
+  return hours ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${pad(minutes)}:${pad(seconds)}`;
+}
+export const SUBMISSION_STATUS = { Submitted: 'Đã nộp', Late: 'Nộp muộn' };
+export const GRADING_METHODS = { Highest: 'Điểm cao nhất', Last: 'Lượt cuối cùng' };
