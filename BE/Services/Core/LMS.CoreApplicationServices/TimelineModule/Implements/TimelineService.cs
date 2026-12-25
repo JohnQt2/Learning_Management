@@ -24,8 +24,8 @@ public sealed class TimelineService : ITimelineService
         var from = now.AddDays(-PastDays);
         var to = now.AddDays(HorizonDays);
         var courses = role == Roles.Student
-            ? await _db.Enrollments.AsNoTracking().Where(e => e.StudentId == userId).Select(e => new { e.CourseId, e.Course.Code }).ToListAsync(ct)
-            : await _db.Courses.AsNoTracking().Where(c => c.LecturerId == userId).Select(c => new { CourseId = c.Id, c.Code }).ToListAsync(ct);
+            ? await _db.Enrollments.AsNoTracking().Where(e => e.StudentId == userId && e.Course.DeletedAt == null && !e.Course.IsHidden).Select(e => new { e.CourseId, e.Course.Code }).ToListAsync(ct)
+            : await _db.Courses.AsNoTracking().Where(c => c.LecturerId == userId && c.DeletedAt == null).Select(c => new { CourseId = c.Id, c.Code }).ToListAsync(ct);
         var courseIds = courses.Select(c => c.CourseId).ToList();
         string Code(int id) => courses.First(c => c.CourseId == id).Code;
         var items = new List<TimelineItemDto>();
