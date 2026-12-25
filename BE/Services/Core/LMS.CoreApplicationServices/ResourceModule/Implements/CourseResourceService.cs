@@ -42,7 +42,9 @@ public sealed class CourseResourceService : ICourseResourceService
     public async Task<List<CourseResourceDto>> ListAsync(int courseId, int userId, string role, CancellationToken ct)
     {
         await _courses.RequireMemberAsync(courseId, userId, role, ct);
-        var items = await _db.CourseResources.AsNoTracking().Where(r => r.CourseId == courseId).OrderBy(r => r.TopicId).ThenBy(r => r.Id).ToListAsync(ct);
+        var blocked = role == Roles.Student
+            ? (await TopicAccess.LockedForStudentAsync(_db, courseId, userId, DateTime.UtcNow, ct)).Keys.ToList() : new List<int>();
+        var items = await _db.CourseResources.AsNoTracking().Where(r => r.CourseId == courseId && !blocked.Contains(r.TopicId)).OrderBy(r => r.TopicId).ThenBy(r => r.Id).ToListAsync(ct);
         return items.Select(Map).ToList();
     }
     public async Task<CourseResourceDto> CreateAsync(int courseId, int lecturerId, CourseResourceRequest request, CancellationToken ct)

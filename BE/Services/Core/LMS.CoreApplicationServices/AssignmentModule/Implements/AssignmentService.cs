@@ -80,6 +80,9 @@ public sealed class AssignmentService : IAssignmentService
         var ids = items.Select(a => a.Id).ToList();
         if (role == Roles.Student)
         {
+            var blocked = await TopicAccess.LockedForStudentAsync(_db, courseId, userId, Now, ct);
+            items = items.Where(a => a.TopicId is not int t || !blocked.ContainsKey(t)).ToList();
+            ids = items.Select(a => a.Id).ToList();
             var mine = await _db.AssignmentSubmissions.AsNoTracking().Include(s => s.Files).Include(s => s.Student)
                 .Where(s => ids.Contains(s.AssignmentId) && s.StudentId == userId).ToListAsync(ct);
             return items.Select(a => Map(a, mine: mine.SingleOrDefault(s => s.AssignmentId == a.Id), forStudent: true)).ToList();
@@ -113,6 +116,9 @@ public sealed class AssignmentService : IAssignmentService
         var a = new Assignment { CourseId = request.CourseId, CreatedAt = Now };
         Apply(a, request);
         _db.Assignments.Add(a);
+        await _db.SaveChangesAsync(ct);
+        await Notifier.ForCourseStudentsAsync(_db, a.CourseId, NotificationType.Assignment, a.Id,
+            $"Bài tập mới: {a.Title} – hạn nộp {a.DueAt.AddHours(7):HH:mm dd/MM}", Now, ct);
         await _db.SaveChangesAsync(ct);
         return Map(a);
     }
@@ -150,6 +156,8 @@ public sealed class AssignmentService : IAssignmentService
         var existing = await _db.AssignmentSubmissions.Include(s => s.Files).Include(s => s.Student)
             .SingleOrDefaultAsync(s => s.AssignmentId == a.Id && s.StudentId == studentId, ct);
         if (BlockedReason(a, existing) is string reason) throw new AppException(409, reason);
+        if (a.TopicId is int topicId && (await TopicAccess.LockedForStudentAsync(_db, a.CourseId, studentId, Now, ct)).ContainsKey(topicId))
+            throw new AppException(409, "Chủ đề của bài tập chưa mở");
         text = text?.Trim() ?? "";
         files ??= [];
         if (!a.AllowText && text.Length > 0) throw new AppException(400, "Bài tập này không nhận nộp dạng văn bản");
@@ -247,6 +255,9 @@ public sealed class AssignmentService : IAssignmentService
         s.Feedback = request.Feedback?.Trim() ?? "";
         s.GradedAt = s.Grade is null && s.Feedback.Length == 0 ? null : Now;
         s.GradedById = s.GradedAt is null ? null : lecturerId;
+        if (s.Grade is decimal given)
+            Notifier.ForUser(_db, s.StudentId, s.Assignment.CourseId, NotificationType.Graded, s.AssignmentId,
+                $"Bài tập \"{s.Assignment.Title}\" đã có điểm: {given:0.##}/{s.Assignment.MaxGrade:0.##}", Now);
         await _db.SaveChangesAsync(ct);
         return MapSubmission(s);
     }
