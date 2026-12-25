@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client';
 import { api } from './api.js';
 import { AuthPage, Profile } from './pages/Account.jsx';
 import { AdminPage } from './pages/Admin.jsx';
+import { AdminAccounts, AiUsage } from './pages/AdminTools.jsx';
+import { NotificationBell } from './pages/Notifications.jsx';
 import { CourseWorkspace } from './pages/Courses.jsx';
 import { LecturerDashboard, StudentDashboard } from './pages/Dashboard.jsx';
 import { StudentHistory, Recommendations } from './pages/Results.jsx';
@@ -103,6 +105,7 @@ function Authenticated({ session, signOut }) {
     version: 0,
   });
   const lastHash = useRef('');
+  const [adminVersion, setAdminVersion] = useState(0);
   function writeHash(route) {
     const hash = buildRoute(route);
     lastHash.current = hash;
@@ -160,9 +163,12 @@ function Authenticated({ session, signOut }) {
                 {profile.data.username} <Tag>{ROLES[role]}</Tag>
               </p>
             </div>
-            <button className="btn outline" onClick={logout} disabled={action.busy}>
-              Đăng xuất
-            </button>
+            <div className="actions">
+              {role !== 'Admin' && <NotificationBell token={token} onOpenCourse={openCourse} />}
+              <button className="btn outline" onClick={logout} disabled={action.busy}>
+                Đăng xuất
+              </button>
+            </div>
           </div>
           <Notice {...action} />
           <nav className="main-nav" aria-label="Điều hướng chính">
@@ -197,7 +203,13 @@ function Authenticated({ session, signOut }) {
           {view === 'profile' && (
             <Profile profile={profile.data} token={token} signOut={signOut} onSaved={profile.reload} />
           )}
-          {view === 'admin' && role === 'Admin' && <AdminPage token={token} actorId={session.userId} />}
+          {view === 'admin' && role === 'Admin' && (
+            <>
+              <AdminAccounts token={token} onChange={() => setAdminVersion(v => v + 1)} />
+              <AdminPage key={adminVersion} token={token} actorId={session.userId} />
+              <AiUsage token={token} />
+            </>
+          )}
           {view === 'dashboard' && role === 'Student' && (
             <StudentDashboard token={token} onOpenCourse={openCourse} />
           )}
