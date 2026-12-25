@@ -8,4 +8,15 @@ public record CourseDto(int Id, string Code, string Title, string Description, s
 public record EnrollmentRequest(string JoinCode);
 public record EnrollmentDto(int CourseId, int StudentId, DateTime EnrolledAt);
 public record TopicRequest(string Name);
-public record TopicDto(int Id, int CourseId, string Name);
+public record TopicDto(int Id, int CourseId, string Name, string Summary = "", int SortOrder = 0, bool IsHidden = false,
+    DateTime? AvailableFrom = null, DateTime? AvailableUntil = null, int? RequiredQuizId = null, decimal? RequiredScore = null,
+    bool Locked = false, string? LockReason = null);
+/// <summary>Cấu hình chủ đề (FR19, FR31). Thời gian theo UTC; RequiredQuizId + RequiredScore: chỉ mở khi đạt điểm Quiz đó.</summary>
+public record TopicSettingsRequest(string? Summary, bool IsHidden, DateTime? AvailableFrom, DateTime? AvailableUntil,
+    int? RequiredQuizId, decimal? RequiredScore);
+public record TopicOrderRequest(List<int> TopicIds);
+/// <summary>Ghi danh theo danh sách (FR32): mỗi dòng là username hoặc email của sinh viên.</summary>
+public record BulkEnrollRequest(List<string> Identifiers);
+public record BulkEnrollRow(string Identifier, string Status, string? Username = null, string? FullName = null);
+public record CourseCopyRequest(int TargetCourseId);
+public record CourseCopyResult(int Topics, int Materials, int Resources, int Questions, int Quizzes, int Assignments);
