@@ -24,6 +24,15 @@ public sealed class AdminController : ControllerBase
         var user = await _service.CreateLecturerAsync(request, ct);
         return CreatedAtAction(nameof(Get), new { id = user.Id }, user);
     }
+    [HttpPost]
+    public async Task<IActionResult> CreateUser([FromBody] CreateUserRequest request, CancellationToken ct)
+    {
+        var created = await _service.CreateUserAsync(request, ct);
+        return CreatedAtAction(nameof(Get), new { id = created.User.Id }, created);
+    }
+    [HttpPost("import")]
+    public async Task<IActionResult> Import([FromBody] ImportUsersRequest request, CancellationToken ct)
+        => Ok(await _service.ImportUsersAsync(request, ct));
     [HttpPatch("{id:int}/lock")]
     public async Task<IActionResult> Lock(int id, [FromBody] LockRequest r, CancellationToken ct)
         => Ok(await _service.LockAsync(id, CurrentUser.Id(User), r, ct));

@@ -14,11 +14,15 @@ public sealed class AuthController : ControllerBase
 {
     private readonly IAuthService _auth;
     private readonly TokenConfig _tokens;
-    public AuthController(IAuthService auth, TokenConfig tokens) { _auth = auth; _tokens = tokens; }
+    private readonly IConfiguration _config;
+    public AuthController(IAuthService auth, TokenConfig tokens, IConfiguration config) { _auth = auth; _tokens = tokens; _config = config; }
     [HttpPost("register")]
     [EnableRateLimiting("auth")]
     public async Task<ActionResult<LoginResponse>> Register([FromBody] RegisterRequest input, CancellationToken ct)
     {
+        // Tài khoản do quản trị viên cấp: đặt Auth__AllowSelfRegistration=false để tắt tự đăng ký.
+        if (!_config.GetValue("Auth:AllowSelfRegistration", true))
+            return Problem(statusCode: StatusCodes.Status403Forbidden, title: "Tài khoản do quản trị viên cấp; liên hệ quản trị viên để được tạo tài khoản");
         var user = await _auth.RegisterStudentAsync(input, ct);
         return StatusCode(StatusCodes.Status201Created, CreateLoginResponse(user));
     }
