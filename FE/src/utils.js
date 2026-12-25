@@ -13,12 +13,28 @@ export function formatTime(value) {
   return Number.isFinite(timestamp) ? new Date(timestamp).toLocaleString('vi-VN') : '—';
 }
 export const emptyQuestion = () => ({
+  type: 'Single',
   content: '',
   explanation: '',
   difficulty: '',
+  categoryId: '',
   options: ['', '', '', ''],
   correct: 0,
 });
+export const QUESTION_TYPES = { Single: 'Một đáp án', Multi: 'Nhiều đáp án', TrueFalse: 'Đúng/Sai' };
+// Đổi loại câu: Đúng/Sai có sẵn 2 phương án; Nhiều đáp án dùng mảng chỉ số đúng.
+export function changeQuestionType(form, type) {
+  if (type === 'TrueFalse') return { ...form, type, options: ['Đúng', 'Sai'], correct: 0 };
+  const options = form.type === 'TrueFalse' ? ['', '', '', ''] : form.options;
+  if (type === 'Multi')
+    return { ...form, type, options, correct: Array.isArray(form.correct) ? form.correct : [] };
+  return {
+    ...form,
+    type,
+    options,
+    correct: Array.isArray(form.correct) ? (form.correct[0] ?? 0) : form.correct,
+  };
+}
 export const DIFFICULTIES = { Easy: 'Dễ', Medium: 'Trung bình', Hard: 'Khó' };
 export const formatScore = value =>
   value == null
@@ -57,12 +73,20 @@ export function validateProfile({ fullName, email = '' }) {
 }
 
 export function validateQuestion(question) {
+  const type = question.type || 'Single';
+  const count = question.options.length;
   if (!question.content.trim()) return 'Nhập nội dung câu hỏi.';
-  if (question.options.length !== 4 || question.options.some(option => !option.trim()))
-    return 'Nhập đủ 4 phương án không rỗng.';
-  if (!Number.isInteger(question.correct) || question.correct < 0 || question.correct > 3)
+  if (question.options.some(option => !option.trim())) return 'Nhập đủ các phương án không rỗng.';
+  if (type === 'Single' && count !== 4) return 'Nhập đủ 4 phương án không rỗng.';
+  if (type === 'TrueFalse' && count !== 2) return 'Câu Đúng/Sai cần đúng 2 phương án.';
+  if (type === 'Multi' && (count < 4 || count > 6)) return 'Câu nhiều đáp án cần 4–6 phương án.';
+  if (type === 'Multi') {
+    const picked = Array.isArray(question.correct) ? question.correct : [];
+    if (picked.length < 2 || picked.length >= count)
+      return 'Chọn ít nhất 2 đáp án đúng và để lại ít nhất 1 đáp án sai.';
+  } else if (!Number.isInteger(question.correct) || question.correct < 0 || question.correct >= count)
     return 'Chọn đúng một đáp án.';
-  if (new Set(question.options.map(option => option.trim().toLowerCase())).size !== 4)
+  if (new Set(question.options.map(option => option.trim().toLowerCase())).size !== count)
     return 'Các phương án cần khác nhau.';
   if (question.difficulty && !DIFFICULTIES[question.difficulty]) return 'Chọn độ khó hợp lệ.';
   return '';
@@ -95,19 +119,26 @@ export function sessionExpiry(session) {
   }
 }
 
+// Câu nhiều đáp án lưu mảng id đã chọn; các loại khác lưu một id.
+function answeredIds(question, value) {
+  const ids = (Array.isArray(value) ? value : value == null || value === '' ? [] : [value]).map(Number);
+  return ids.filter(id => question.options.some(option => option.id === id));
+}
+export function answerPayload(question, value) {
+  const ids = answeredIds(question, value);
+  if (!ids.length) return null;
+  return question.type === 'Multi'
+    ? { questionId: question.id, selectedOptionId: ids[0], selectedOptionIds: ids }
+    : { questionId: question.id, selectedOptionId: ids[0] };
+}
 export function submissionAnswers(quiz, selected) {
   if (
     !quiz.questions.length ||
-    quiz.questions.some(
-      question => !question.options.some(option => option.id === Number(selected[question.id]))
-    )
+    quiz.questions.some(question => !answeredIds(question, selected[question.id]).length)
   ) {
     throw new Error('Bạn cần chọn một phương án cho tất cả câu hỏi trước khi nộp.');
   }
-  return quiz.questions.map(question => ({
-    questionId: question.id,
-    selectedOptionId: Number(selected[question.id]),
-  }));
+  return quiz.questions.map(question => answerPayload(question, selected[question.id]));
 }
 
 // Trạng thái hiển thị cho Quiz và câu hỏi.
@@ -121,11 +152,13 @@ export const COURSE_TABS = [
   'content',
   'announcements',
   'assignments',
+  'forum',
   'questions',
   'quizzes',
   'grades',
   'students',
   'statistics',
+  'settings',
 ];
 export const ROLE_VIEWS = {
   Admin: ['admin', 'profile'],
@@ -180,3 +213,32 @@ export function formatCountdown(milliseconds) {
 }
 export const SUBMISSION_STATUS = { Submitted: 'Đã nộp', Late: 'Nộp muộn' };
 export const GRADING_METHODS = { Highest: 'Điểm cao nhất', Last: 'Lượt cuối cùng' };
+export const NOTIFICATION_TABS = {
+  Announcement: 'announcements',
+  Assignment: 'assignments',
+  Graded: 'assignments',
+  Quiz: 'quizzes',
+  ForumReply: 'forum',
+};
+export const AI_FEATURES = {
+  Questions: 'AI sinh câu hỏi từ học liệu',
+  Summary: 'AI tóm tắt học liệu cho sinh viên',
+  Explain: 'AI giải thích câu làm sai sau khi nộp Quiz',
+  Feedback: 'AI gợi ý nhận xét bài tập cho giảng viên',
+};
+// Đọc danh sách tài khoản dán từ Excel/CSV: username, họ tên, email, vai trò (Student/Lecturer), mật khẩu (tùy chọn).
+export function parseUserRows(text) {
+  return text
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(Boolean)
+    .map(line => line.split(/\t|,|;/).map(cell => cell.trim()))
+    .filter(cells => !/^username$/i.test(cells[0]))
+    .map(([username = '', fullName = '', email = '', role = 'Student', password = '']) => ({
+      username,
+      fullName,
+      email: email || null,
+      role: /^(lecturer|giảng viên|gv)$/i.test(role) ? 'Lecturer' : 'Student',
+      password: password || null,
+    }));
+}

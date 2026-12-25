@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { Empty, Field, LoadState, Notice, Panel, Tag, useAction, useLoad } from '../shared.jsx';
 import {
+  answerPayload,
   apiTimestamp,
   formatCountdown,
   formatTime,
@@ -12,10 +13,12 @@ import {
   toLocalInput,
 } from '../utils.js';
 import { ResultDetail } from './Results.jsx';
+import { QuizStatistics } from './QuizStatistics.jsx';
 
 export function LecturerQuizzes({ courseId, token, quizzes, questions, onChange }) {
   const [create, setCreate] = useState({ title: '', description: '' }),
-    [selectedId, setSelectedId] = useState(null);
+    [selectedId, setSelectedId] = useState(null),
+    [statsId, setStatsId] = useState(null);
   const action = useAction();
   async function add(event) {
     event.preventDefault();
@@ -71,6 +74,11 @@ export function LecturerQuizzes({ courseId, token, quizzes, questions, onChange 
                 <button className="btn outline" disabled={action.busy} onClick={() => setSelectedId(quiz.id)}>
                   {quiz.status === 'Draft' ? 'Soạn Quiz' : 'Xem câu hỏi'}
                 </button>
+                {quiz.status !== 'Draft' && (
+                  <button className="btn outline" onClick={() => setStatsId(quiz.id)}>
+                    Thống kê
+                  </button>
+                )}
               </div>
             ))
           ) : (
@@ -78,6 +86,9 @@ export function LecturerQuizzes({ courseId, token, quizzes, questions, onChange 
           )}
         </div>
       </Panel>
+      {statsId && (
+        <QuizStatistics key={statsId} quizId={statsId} token={token} close={() => setStatsId(null)} />
+      )}
       {selectedId && (
         <QuizEditor
           key={selectedId}
@@ -431,9 +442,7 @@ export function StudentQuizzes({ token, quizzes }) {
       async () => {
         // Quiz có giới hạn thời gian cho nộp thiếu (câu bỏ trống tính sai); Quiz thường phải trả lời đủ.
         const payload = taking.info?.attemptId
-          ? taking.questions
-              .filter(question => answers[question.id])
-              .map(question => ({ questionId: question.id, selectedOptionId: Number(answers[question.id]) }))
+          ? taking.questions.map(question => answerPayload(question, answers[question.id])).filter(Boolean)
           : submissionAnswers(taking, answers);
         if (taking.info?.attemptId && !automatic && payload.length < taking.questions.length) {
           if (
@@ -566,7 +575,8 @@ export function StudentQuizzes({ token, quizzes }) {
               )}
               {taking.description && <p>{taking.description}</p>}
               <p className="muted">
-                Đã trả lời {Object.keys(answers).length}/{taking.questions.length} câu.
+                Đã trả lời {taking.questions.filter(q => answerPayload(q, answers[q.id])).length}/
+                {taking.questions.length} câu.
                 {taking.info?.attemptId
                   ? ' Nếu lỡ tải lại trang, bấm Làm bài để tiếp tục đúng lượt này (lựa chọn chưa nộp sẽ mất).'
                   : ' Lựa chọn chưa nộp sẽ mất khi đóng bài, rời màn hình hoặc làm mới trang.'}
@@ -575,19 +585,34 @@ export function StudentQuizzes({ token, quizzes }) {
                 <fieldset className="question-item" key={question.id}>
                   <legend>
                     Câu {index + 1}. {question.content}
+                    {question.type === 'Multi' && <small className="muted"> (chọn tất cả đáp án đúng)</small>}
                   </legend>
-                  {question.options.map(option => (
-                    <label className="checkboxline" key={option.id}>
-                      <input
-                        required={!taking.info?.attemptId}
-                        type="radio"
-                        name={`quiz-question-${question.id}`}
-                        checked={answers[question.id] === option.id}
-                        onChange={() => setAnswers({ ...answers, [question.id]: option.id })}
-                      />
-                      <span>{option.content}</span>
-                    </label>
-                  ))}
+                  {question.options.map(option => {
+                    const multi = question.type === 'Multi';
+                    const current = answers[question.id];
+                    const checked = multi ? (current || []).includes(option.id) : current === option.id;
+                    return (
+                      <label className="checkboxline" key={option.id}>
+                        <input
+                          required={!taking.info?.attemptId && !multi}
+                          type={multi ? 'checkbox' : 'radio'}
+                          name={`quiz-question-${question.id}`}
+                          checked={checked}
+                          onChange={() =>
+                            setAnswers({
+                              ...answers,
+                              [question.id]: multi
+                                ? checked
+                                  ? (current || []).filter(id => id !== option.id)
+                                  : [...(current || []), option.id]
+                                : option.id,
+                            })
+                          }
+                        />
+                        <span>{option.content}</span>
+                      </label>
+                    );
+                  })}
                 </fieldset>
               ))}
               <div className="actions">
@@ -609,7 +634,7 @@ export function StudentQuizzes({ token, quizzes }) {
           </form>
         )}
       </Panel>
-      {resultId && <ResultDetail key={resultId} token={token} attemptId={resultId} />}
+      {resultId && <ResultDetail key={resultId} token={token} attemptId={resultId} student />}
     </>
   );
 }
