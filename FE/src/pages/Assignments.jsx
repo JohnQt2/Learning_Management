@@ -369,6 +369,12 @@ function GradeRow({ row, token, maxGrade, onSaved }) {
   const [grade, setGrade] = useState(submission?.grade ?? '');
   const [feedback, setFeedback] = useState(submission?.feedback ?? '');
   const action = useAction();
+  async function aiDraft() {
+    await action.run(async () => {
+      const draft = await api(`/api/submissions/${submission.id}/ai-feedback`, { token, method: 'POST' });
+      setFeedback(previous => (previous ? `${previous}\n\n${draft.text}` : draft.text));
+    }, 'Đã chèn bản nháp nhận xét của AI. Hãy sửa trước khi lưu.');
+  }
   async function save(event) {
     event.preventDefault();
     await action.run(async () => {
@@ -416,13 +422,18 @@ function GradeRow({ row, token, maxGrade, onSaved }) {
             </Field>
             <Field label="Nhận xét">
               <textarea
-                rows={2}
+                rows={feedback.length > 120 ? 5 : 2}
                 maxLength={5000}
                 value={feedback}
                 onChange={e => setFeedback(e.target.value)}
               />
             </Field>
-            <button className="btn primary">Lưu điểm</button>
+            <div className="actions">
+              <button className="btn primary">Lưu điểm</button>
+              <button className="mini" type="button" onClick={aiDraft}>
+                AI gợi ý nhận xét
+              </button>
+            </div>
           </fieldset>
         </form>
       ) : (

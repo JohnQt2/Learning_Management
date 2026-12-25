@@ -11,6 +11,15 @@ import { CourseAnnouncements } from './Announcements.jsx';
 import { LecturerAssignments, StudentAssignments } from './Assignments.jsx';
 import { Gradebook } from './Gradebook.jsx';
 import { CourseResources } from './Resources.jsx';
+import { CourseForum } from './Forum.jsx';
+import {
+  AiSettings,
+  BulkEnroll,
+  CopyCourse,
+  MaterialSummaries,
+  TopicOverview,
+  TopicSettings,
+} from './CourseTools.jsx';
 
 export function CourseWorkspace({
   token,
@@ -174,13 +183,15 @@ function CoursePage({ course, token, role, refreshCourses, initialTab, onTabChan
     'content',
     'announcements',
     'assignments',
+    'forum',
     'questions',
     'quizzes',
     'grades',
     'students',
     'statistics',
+    'settings',
   ];
-  const studentTabs = ['content', 'announcements', 'assignments', 'quizzes', 'grades'];
+  const studentTabs = ['content', 'announcements', 'assignments', 'forum', 'quizzes', 'grades'];
   const [tab, setTab] = useState(
     (role === 'Lecturer' ? lecturerTabs : studentTabs).includes(initialTab) ? initialTab : 'content'
   );
@@ -232,6 +243,7 @@ function CoursePage({ course, token, role, refreshCourses, initialTab, onTabChan
     ['content', 'Chủ đề & học liệu'],
     ['announcements', 'Thông báo'],
     ['assignments', 'Bài tập'],
+    ['forum', 'Diễn đàn'],
     ...(role === 'Lecturer' ? [['questions', 'Ngân hàng câu hỏi']] : []),
     ['quizzes', 'Bài kiểm tra'],
     ['grades', role === 'Lecturer' ? 'Sổ điểm' : 'Điểm'],
@@ -239,6 +251,7 @@ function CoursePage({ course, token, role, refreshCourses, initialTab, onTabChan
       ? [
           ['students', 'Sinh viên & kết quả'],
           ['statistics', 'Thống kê'],
+          ['settings', 'Cài đặt khóa học'],
         ]
       : []),
   ];
@@ -329,6 +342,17 @@ function CoursePage({ course, token, role, refreshCourses, initialTab, onTabChan
           <>
             {tab === 'content' && (
               <>
+                {role === 'Lecturer' ? (
+                  <TopicSettings
+                    courseId={course.id}
+                    token={token}
+                    topics={resource.data.topics}
+                    quizzes={resource.data.quizzes}
+                    onChange={resource.reload}
+                  />
+                ) : (
+                  <TopicOverview topics={resource.data.topics} />
+                )}
                 <LearningContent
                   courseId={course.id}
                   token={token}
@@ -343,6 +367,19 @@ function CoursePage({ course, token, role, refreshCourses, initialTab, onTabChan
                   role={role}
                   topics={resource.data.topics}
                 />
+                <MaterialSummaries
+                  courseId={course.id}
+                  token={token}
+                  role={role}
+                  materials={resource.data.materials}
+                />
+              </>
+            )}
+            {tab === 'forum' && <CourseForum courseId={course.id} token={token} role={role} />}
+            {tab === 'settings' && role === 'Lecturer' && (
+              <>
+                <AiSettings courseId={course.id} token={token} />
+                <CopyCourse courseId={course.id} token={token} />
               </>
             )}
             {tab === 'announcements' && (
@@ -382,6 +419,14 @@ function CoursePage({ course, token, role, refreshCourses, initialTab, onTabChan
             )}
             {tab === 'students' && role === 'Lecturer' && (
               <>
+                <BulkEnroll
+                  courseId={course.id}
+                  token={token}
+                  onChange={() => {
+                    resource.reload();
+                    refreshCourses();
+                  }}
+                />
                 <Panel
                   title={`Sinh viên đã tham gia (${resource.data.students.length})`}
                   subtitle="Tiến độ tính từ các Quiz đã nộp so với Quiz đã công bố trong khóa học."
