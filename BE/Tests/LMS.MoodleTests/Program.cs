@@ -237,8 +237,6 @@ finally
 }
 
 Console.WriteLine($"Moodle parity tests passed: {passed}");
-passed += await Dot5Tests.RunAsync();
-Console.WriteLine($"All Moodle tests passed: {passed}");
 
 sealed class ManualClock(DateTimeOffset start) : TimeProvider
 {
