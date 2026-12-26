@@ -12,13 +12,38 @@ export function formatTime(value) {
   const timestamp = apiTimestamp(value);
   return Number.isFinite(timestamp) ? new Date(timestamp).toLocaleString('vi-VN') : '—';
 }
+// Ngày giờ kiểu Moodle: "Thứ Ba, 29 tháng 12 2026, 23:59".
+const WEEKDAYS = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+export function moodleDate(value) {
+  const timestamp = apiTimestamp(value);
+  if (!Number.isFinite(timestamp)) return '—';
+  const d = new Date(timestamp);
+  const pad = number => String(number).padStart(2, '0');
+  return `${WEEKDAYS[d.getDay()]}, ${d.getDate()} tháng ${d.getMonth() + 1} ${d.getFullYear()}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 export const emptyQuestion = () => ({
+  type: 'Single',
   content: '',
   explanation: '',
   difficulty: '',
+  categoryId: '',
   options: ['', '', '', ''],
   correct: 0,
 });
+export const QUESTION_TYPES = { Single: 'Một đáp án', Multi: 'Nhiều đáp án', TrueFalse: 'Đúng/Sai' };
+// Đổi loại câu: Đúng/Sai có sẵn 2 phương án; Nhiều đáp án dùng mảng chỉ số đúng.
+export function changeQuestionType(form, type) {
+  if (type === 'TrueFalse') return { ...form, type, options: ['Đúng', 'Sai'], correct: 0 };
+  const options = form.type === 'TrueFalse' ? ['', '', '', ''] : form.options;
+  if (type === 'Multi')
+    return { ...form, type, options, correct: Array.isArray(form.correct) ? form.correct : [] };
+  return {
+    ...form,
+    type,
+    options,
+    correct: Array.isArray(form.correct) ? (form.correct[0] ?? 0) : form.correct,
+  };
+}
 export const DIFFICULTIES = { Easy: 'Dễ', Medium: 'Trung bình', Hard: 'Khó' };
 export const formatScore = value =>
   value == null
@@ -57,12 +82,20 @@ export function validateProfile({ fullName, email = '' }) {
 }
 
 export function validateQuestion(question) {
+  const type = question.type || 'Single';
+  const count = question.options.length;
   if (!question.content.trim()) return 'Nhập nội dung câu hỏi.';
-  if (question.options.length !== 4 || question.options.some(option => !option.trim()))
-    return 'Nhập đủ 4 phương án không rỗng.';
-  if (!Number.isInteger(question.correct) || question.correct < 0 || question.correct > 3)
+  if (question.options.some(option => !option.trim())) return 'Nhập đủ các phương án không rỗng.';
+  if (type === 'Single' && count !== 4) return 'Nhập đủ 4 phương án không rỗng.';
+  if (type === 'TrueFalse' && count !== 2) return 'Câu Đúng/Sai cần đúng 2 phương án.';
+  if (type === 'Multi' && (count < 4 || count > 6)) return 'Câu nhiều đáp án cần 4–6 phương án.';
+  if (type === 'Multi') {
+    const picked = Array.isArray(question.correct) ? question.correct : [];
+    if (picked.length < 2 || picked.length >= count)
+      return 'Chọn ít nhất 2 đáp án đúng và để lại ít nhất 1 đáp án sai.';
+  } else if (!Number.isInteger(question.correct) || question.correct < 0 || question.correct >= count)
     return 'Chọn đúng một đáp án.';
-  if (new Set(question.options.map(option => option.trim().toLowerCase())).size !== 4)
+  if (new Set(question.options.map(option => option.trim().toLowerCase())).size !== count)
     return 'Các phương án cần khác nhau.';
   if (question.difficulty && !DIFFICULTIES[question.difficulty]) return 'Chọn độ khó hợp lệ.';
   return '';
@@ -95,19 +128,26 @@ export function sessionExpiry(session) {
   }
 }
 
+// Câu nhiều đáp án lưu mảng id đã chọn; các loại khác lưu một id.
+function answeredIds(question, value) {
+  const ids = (Array.isArray(value) ? value : value == null || value === '' ? [] : [value]).map(Number);
+  return ids.filter(id => question.options.some(option => option.id === id));
+}
+export function answerPayload(question, value) {
+  const ids = answeredIds(question, value);
+  if (!ids.length) return null;
+  return question.type === 'Multi'
+    ? { questionId: question.id, selectedOptionId: ids[0], selectedOptionIds: ids }
+    : { questionId: question.id, selectedOptionId: ids[0] };
+}
 export function submissionAnswers(quiz, selected) {
   if (
     !quiz.questions.length ||
-    quiz.questions.some(
-      question => !question.options.some(option => option.id === Number(selected[question.id]))
-    )
+    quiz.questions.some(question => !answeredIds(question, selected[question.id]).length)
   ) {
     throw new Error('Bạn cần chọn một phương án cho tất cả câu hỏi trước khi nộp.');
   }
-  return quiz.questions.map(question => ({
-    questionId: question.id,
-    selectedOptionId: Number(selected[question.id]),
-  }));
+  return quiz.questions.map(question => answerPayload(question, selected[question.id]));
 }
 
 // Trạng thái hiển thị cho Quiz và câu hỏi.
@@ -116,33 +156,48 @@ export const QUESTION_STATUS = { Draft: 'Draft', Approved: 'Approved', Rejected:
 
 // Đường dẫn theo trang bằng hash, ví dụ #/courses/12/quizzes. Không cần thêm thư viện router;
 // làm mới trang (F5) hoặc gửi link vẫn mở đúng màn hình.
-export const VIEWS = ['dashboard', 'courses', 'history', 'recommendations', 'profile', 'admin'];
+export const VIEWS = ['home', 'dashboard', 'courses', 'history', 'recommendations', 'profile', 'admin'];
 export const COURSE_TABS = [
   'content',
   'announcements',
   'assignments',
+  'forum',
   'questions',
   'quizzes',
   'grades',
   'students',
   'statistics',
+  'settings',
+  'participants',
+  'activity',
 ];
+// Trang quản trị: #/admin/<mục>, VD #/admin/courses.
+export const ADMIN_TABS = ['overview', 'users', 'courses', 'categories', 'audit', 'ai'];
 export const ROLE_VIEWS = {
-  Admin: ['admin', 'profile'],
-  Lecturer: ['dashboard', 'courses', 'profile'],
-  Student: ['dashboard', 'courses', 'history', 'recommendations', 'profile'],
+  Admin: ['admin', 'home', 'courses', 'profile'],
+  Lecturer: ['dashboard', 'home', 'courses', 'profile'],
+  Student: ['dashboard', 'home', 'courses', 'history', 'recommendations', 'profile'],
 };
 export function parseRoute(hash = '') {
   const parts = String(hash).replace(/^#\/?/, '').split('/').filter(Boolean);
   const view = VIEWS.includes(parts[0]) ? parts[0] : '';
+  if (view === 'admin') return { view, courseId: '', tab: ADMIN_TABS.includes(parts[1]) ? parts[1] : '' };
   if (view !== 'courses') return { view, courseId: '', tab: '' };
   const courseId = /^\d{1,9}$/.test(parts[1] || '') ? parts[1] : '';
   const tab = courseId && COURSE_TABS.includes(parts[2]) ? parts[2] : '';
+  if (tab === 'activity') {
+    // Trang của một hoạt động: #/courses/12/activity/quiz-5
+    const activity = /^[a-z]+(-[a-z]+)?(-\d{1,9})?$/.test(parts[3] || '') ? parts[3] : '';
+    return activity ? { view, courseId, tab, activity } : { view, courseId, tab: '' };
+  }
   return { view, courseId, tab };
 }
-export function buildRoute({ view, courseId = '', tab = '' }) {
+export function buildRoute({ view, courseId = '', tab = '', activity = '' }) {
   if (!VIEWS.includes(view)) return '#/';
+  if (view === 'admin') return ADMIN_TABS.includes(tab) && tab !== 'overview' ? `#/admin/${tab}` : '#/admin';
   if (view !== 'courses' || !courseId) return `#/${view}`;
+  if (tab === 'activity')
+    return activity ? `#/courses/${courseId}/activity/${activity}` : `#/courses/${courseId}`;
   return `#/courses/${courseId}${tab && tab !== 'content' ? `/${tab}` : ''}`;
 }
 export function routeForRole(route, role) {
@@ -180,3 +235,85 @@ export function formatCountdown(milliseconds) {
 }
 export const SUBMISSION_STATUS = { Submitted: 'Đã nộp', Late: 'Nộp muộn' };
 export const GRADING_METHODS = { Highest: 'Điểm cao nhất', Last: 'Lượt cuối cùng' };
+export const NOTIFICATION_TABS = {
+  Announcement: 'announcements',
+  Assignment: 'assignments',
+  Graded: 'assignments',
+  Quiz: 'quizzes',
+  ForumReply: 'forum',
+};
+export const AI_FEATURES = {
+  Questions: 'AI sinh câu hỏi từ học liệu',
+  Summary: 'AI tóm tắt học liệu cho sinh viên',
+  Explain: 'AI giải thích câu làm sai sau khi nộp Quiz',
+  Feedback: 'AI gợi ý nhận xét bài tập cho giảng viên',
+};
+// Đọc danh sách tài khoản dán từ Excel/CSV: username, họ tên, email, vai trò (Student/Lecturer), mật khẩu (tùy chọn).
+export function parseUserRows(text) {
+  return text
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(Boolean)
+    .map(line => line.split(/\t|,|;/).map(cell => cell.trim()))
+    .filter(cells => !/^username$/i.test(cells[0]))
+    .map(([username = '', fullName = '', email = '', role = 'Student', password = '']) => ({
+      username,
+      fullName,
+      email: email || null,
+      role: /^(lecturer|giảng viên|gv)$/i.test(role) ? 'Lecturer' : 'Student',
+      password: password || null,
+    }));
+}
+
+// ---------- Trang quản trị
+export const AUDIT_LABELS = {
+  'Login.Success': 'Đăng nhập thành công',
+  'Login.Failed': 'Đăng nhập thất bại',
+  'Password.Changed': 'Đổi mật khẩu',
+  'User.Create': 'Tạo tài khoản',
+  'User.Import': 'Nhập danh sách tài khoản',
+  'User.Update': 'Sửa tài khoản',
+  'User.Lock': 'Khóa tài khoản',
+  'User.Unlock': 'Mở khóa tài khoản',
+  'User.ResetPassword': 'Đặt lại mật khẩu',
+  'Course.Create': 'Tạo khóa học',
+  'Course.Update': 'Sửa khóa học',
+  'Course.AssignLecturer': 'Đổi giảng viên phụ trách',
+  'Course.Hide': 'Ẩn khóa học',
+  'Course.Show': 'Hiện khóa học',
+  'Course.Delete': 'Xóa khóa học',
+  'Course.Restore': 'Khôi phục khóa học',
+  'Enrollment.Add': 'Ghi danh',
+  'Enrollment.Remove': 'Gỡ ghi danh',
+  'Category.Create': 'Tạo nhóm chuyên môn',
+  'Category.Update': 'Sửa nhóm chuyên môn',
+  'Category.Delete': 'Xóa nhóm chuyên môn',
+};
+export const AUDIT_GROUPS = [
+  ['Login', 'Đăng nhập'],
+  ['Password', 'Mật khẩu'],
+  ['User', 'Tài khoản'],
+  ['Course', 'Khóa học'],
+  ['Enrollment', 'Ghi danh'],
+  ['Category', 'Nhóm chuyên môn'],
+];
+
+// Gom kết quả thao tác hàng loạt thành một câu cho thông báo.
+export function bulkSummary(rows) {
+  const done = rows.filter(row => row.status === 'Done').length;
+  const skipped = rows.length - done;
+  return skipped ? `Đã xử lý ${done} tài khoản, bỏ qua ${skipped}.` : `Đã xử lý ${done} tài khoản.`;
+}
+
+export function csvLine(values) {
+  return values.map(value => `"${String(value ?? '').replace(/"/g, '""')}"`).join(',');
+}
+
+export function auditQuery({ actor, action, from, to }, page, pageSize = 50) {
+  const q = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+  if (actor.trim()) q.set('actor', actor.trim());
+  if (action) q.set('action', action);
+  if (from) q.set('from', from);
+  if (to) q.set('to', to);
+  return q;
+}

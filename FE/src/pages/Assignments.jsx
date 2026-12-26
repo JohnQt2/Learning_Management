@@ -42,15 +42,16 @@ const formFrom = assignment => ({
   maxGrade: assignment.maxGrade,
 });
 
-function deadlineText(assignment) {
+export function deadlineText(assignment) {
   const parts = [`Hạn nộp: ${formatTime(assignment.dueAt)}`];
   if (assignment.cutoffAt) parts.push(`khóa nộp: ${formatTime(assignment.cutoffAt)}`);
   if (assignment.allowFrom) parts.push(`mở nộp: ${formatTime(assignment.allowFrom)}`);
   return parts.join(' · ');
 }
 
-function AssignmentForm({ courseId, token, topics, initial, onSaved, onCancel }) {
-  const [form, setForm] = useState(initial ? formFrom(initial) : emptyForm());
+export function AssignmentForm({ courseId, token, topics, initial, onSaved, onCancel, defaultTopicId = '' }) {
+  const fresh = () => ({ ...emptyForm(), topicId: defaultTopicId ? String(defaultTopicId) : '' });
+  const [form, setForm] = useState(initial ? formFrom(initial) : fresh);
   const action = useAction();
   const set = patch => setForm(previous => ({ ...previous, ...patch }));
   async function submit(event) {
@@ -77,7 +78,7 @@ function AssignmentForm({ courseId, token, topics, initial, onSaved, onCancel })
         const saved = initial
           ? await api(`/api/assignments/${initial.id}`, { token, method: 'PUT', body })
           : await api('/api/assignments', { token, method: 'POST', body });
-        if (!initial) setForm(emptyForm());
+        if (!initial) setForm(fresh());
         onSaved(saved);
       },
       initial ? 'Đã lưu bài tập.' : 'Đã giao bài tập cho lớp.'
@@ -281,7 +282,7 @@ export function LecturerAssignments({ courseId, token, topics }) {
   );
 }
 
-function GradingTable({ token, assignment, onChange, close }) {
+export function GradingTable({ token, assignment, onChange, close }) {
   const rows = useLoad(
     signal => api(`/api/assignments/${assignment.id}/submissions`, { token, signal }),
     [assignment.id, token]
@@ -369,6 +370,12 @@ function GradeRow({ row, token, maxGrade, onSaved }) {
   const [grade, setGrade] = useState(submission?.grade ?? '');
   const [feedback, setFeedback] = useState(submission?.feedback ?? '');
   const action = useAction();
+  async function aiDraft() {
+    await action.run(async () => {
+      const draft = await api(`/api/submissions/${submission.id}/ai-feedback`, { token, method: 'POST' });
+      setFeedback(previous => (previous ? `${previous}\n\n${draft.text}` : draft.text));
+    }, 'Đã chèn bản nháp nhận xét của AI. Hãy sửa trước khi lưu.');
+  }
   async function save(event) {
     event.preventDefault();
     await action.run(async () => {
@@ -416,13 +423,18 @@ function GradeRow({ row, token, maxGrade, onSaved }) {
             </Field>
             <Field label="Nhận xét">
               <textarea
-                rows={2}
+                rows={feedback.length > 120 ? 5 : 2}
                 maxLength={5000}
                 value={feedback}
                 onChange={e => setFeedback(e.target.value)}
               />
             </Field>
-            <button className="btn primary">Lưu điểm</button>
+            <div className="actions">
+              <button className="btn primary">Lưu điểm</button>
+              <button className="mini" type="button" onClick={aiDraft}>
+                AI gợi ý nhận xét
+              </button>
+            </div>
           </fieldset>
         </form>
       ) : (
@@ -491,7 +503,7 @@ export function StudentAssignments({ courseId, token }) {
   );
 }
 
-function SubmitBox({ assignment, token, onChange }) {
+export function SubmitBox({ assignment, token, onChange, hideDescription = false }) {
   const mine = assignment.mySubmission;
   const [text, setText] = useState(mine?.text || '');
   const [files, setFiles] = useState([]);
@@ -525,7 +537,7 @@ function SubmitBox({ assignment, token, onChange }) {
   }
   return (
     <div className="submit-box">
-      {assignment.description && <p className="pre-line">{assignment.description}</p>}
+      {!hideDescription && assignment.description && <p className="pre-line">{assignment.description}</p>}
       <Notice {...action} />
       {mine && (
         <div className="stack">

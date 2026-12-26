@@ -11,4 +11,6 @@ public interface IAuthService
     Task LogoutAsync(int userId, CancellationToken ct);
     /// <summary>Kiểm tra JWT còn hợp lệ theo trạng thái tài khoản hiện tại (gọi khi xác thực mỗi request).</summary>
     Task<bool> IsSessionValidAsync(int userId, string? role, int securityVersion, CancellationToken ct);
+    /// <summary>Tài khoản đang bị bắt đổi mật khẩu (chỉ được xem hồ sơ, đổi mật khẩu, đăng xuất).</summary>
+    Task<bool> MustChangePasswordAsync(int userId, CancellationToken ct);
 }

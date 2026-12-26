@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { Empty, Field, LoadState, Notice, Panel, Tag, useAction, useLoad } from '../shared.jsx';
 import {
+  answerPayload,
   apiTimestamp,
   formatCountdown,
   formatTime,
@@ -12,72 +13,165 @@ import {
   toLocalInput,
 } from '../utils.js';
 import { ResultDetail } from './Results.jsx';
+import { QuizStatistics } from './QuizStatistics.jsx';
 
-export function LecturerQuizzes({ courseId, token, quizzes, questions, onChange }) {
-  const [create, setCreate] = useState({ title: '', description: '' }),
-    [selectedId, setSelectedId] = useState(null);
+export function LecturerQuizzes({
+  courseId,
+  token,
+  quizzes,
+  questions,
+  onChange,
+  topics = [],
+  defaultTopicId = '',
+  single = false,
+  createOnly = false,
+}) {
+  const blank = () => ({ title: '', description: '', topicId: defaultTopicId ? String(defaultTopicId) : '' });
+  const [create, setCreate] = useState(blank),
+    [selectedId, setSelectedId] = useState(single && quizzes[0] ? quizzes[0].id : null),
+    [statsId, setStatsId] = useState(null);
   const action = useAction();
   async function add(event) {
     event.preventDefault();
     await action.run(async () => {
       if (!create.title.trim()) throw new Error('Nhập tên bài kiểm tra.');
-      const data = await api('/api/quizzes', { token, method: 'POST', body: { courseId, ...create } });
-      setCreate({ title: '', description: '' });
+      const data = await api('/api/quizzes', {
+        token,
+        method: 'POST',
+        body: {
+          courseId,
+          title: create.title,
+          description: create.description,
+          topicId: create.topicId ? Number(create.topicId) : null,
+        },
+      });
+      setCreate(blank());
       setSelectedId(data.id);
       onChange();
     }, 'Đã tạo Quiz Draft. Chọn câu hỏi Approved và lưu trước khi phát hành.');
   }
+  async function moveTopic(quiz, topicId) {
+    await action.run(async () => {
+      await api(`/api/quizzes/${quiz.id}/topic`, {
+        token,
+        method: 'PUT',
+        body: { topicId: topicId ? Number(topicId) : null },
+      });
+      onChange();
+    }, 'Đã chuyển Quiz sang chủ đề mới.');
+  }
+  const topicName = id => topics.find(topic => topic.id === id)?.name || 'Chung';
   return (
     <>
       <Panel
-        title="Quản lý bài kiểm tra"
-        subtitle="Soạn Draft, chọn các câu hỏi đã duyệt, kiểm tra nội dung rồi phát hành."
+        title={
+          single
+            ? quizzes[0]?.title || 'Bài kiểm tra'
+            : createOnly
+              ? 'Thêm đề kiểm tra (Quiz)'
+              : 'Quản lý bài kiểm tra'
+        }
+        subtitle={
+          single
+            ? 'Soạn câu hỏi, cấu hình thời gian và lượt làm, phát hành và xem thống kê.'
+            : 'Soạn Draft, chọn các câu hỏi đã duyệt, kiểm tra nội dung rồi phát hành.'
+        }
       >
         <Notice {...action} />
-        <form onSubmit={add}>
-          <fieldset className="stack" disabled={action.busy}>
-            <Field label="Tên bài kiểm tra">
-              <input
-                required
-                maxLength={150}
-                value={create.title}
-                onChange={event => setCreate({ ...create, title: event.target.value })}
-              />
-            </Field>
-            <Field label="Mô tả">
-              <textarea
-                maxLength={2000}
-                rows={2}
-                value={create.description}
-                onChange={event => setCreate({ ...create, description: event.target.value })}
-              />
-            </Field>
-            <button className="btn outline">Tạo Quiz Draft</button>
-          </fieldset>
-        </form>
-        <div className="itemlist section-gap">
-          {quizzes.length ? (
-            quizzes.map(quiz => (
-              <div className="item" key={quiz.id}>
-                <div>
-                  <b>{quiz.title}</b>
-                  <small>
-                    #{quiz.id} · {quiz.questionCount ?? 0} câu hỏi ·{' '}
-                    {quiz.status === 'Draft' ? 'Chưa phát hành' : formatTime(quiz.publishedAt)}
-                  </small>
-                  <small>{settingsSummary(quiz.settings)}</small>
+        {!single && (
+          <form onSubmit={add}>
+            <fieldset className="stack" disabled={action.busy}>
+              {topics.length > 0 && (
+                <Field label="Chủ đề">
+                  <select
+                    value={create.topicId}
+                    onChange={event => setCreate({ ...create, topicId: event.target.value })}
+                  >
+                    <option value="">Chung</option>
+                    {topics.map(topic => (
+                      <option key={topic.id} value={topic.id}>
+                        {topic.name}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
+              <Field label="Tên bài kiểm tra">
+                <input
+                  required
+                  maxLength={150}
+                  value={create.title}
+                  onChange={event => setCreate({ ...create, title: event.target.value })}
+                />
+              </Field>
+              <Field label="Mô tả">
+                <textarea
+                  maxLength={2000}
+                  rows={2}
+                  value={create.description}
+                  onChange={event => setCreate({ ...create, description: event.target.value })}
+                />
+              </Field>
+              <button className="btn primary">Tạo Quiz Draft</button>
+            </fieldset>
+          </form>
+        )}
+        {!createOnly && (
+          <div className="itemlist section-gap">
+            {quizzes.length ? (
+              quizzes.map(quiz => (
+                <div className="item" key={quiz.id}>
+                  <div>
+                    <b>{quiz.title}</b>
+                    <small>
+                      #{quiz.id} · {quiz.questionCount ?? 0} câu hỏi ·{' '}
+                      {quiz.status === 'Draft' ? 'Chưa phát hành' : formatTime(quiz.publishedAt)}
+                    </small>
+                    <small>{settingsSummary(quiz.settings)}</small>
+                    {topics.length > 0 && (
+                      <label className="inline-select">
+                        Chủ đề:{' '}
+                        <select
+                          value={quiz.topicId || ''}
+                          disabled={action.busy}
+                          onChange={event => moveTopic(quiz, event.target.value)}
+                          aria-label={`Chủ đề của ${quiz.title}`}
+                        >
+                          <option value="">Chung</option>
+                          {topics.map(topic => (
+                            <option key={topic.id} value={topic.id}>
+                              {topic.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    {topics.length === 0 && quiz.topicId && <small>Chủ đề: {topicName(quiz.topicId)}</small>}
+                  </div>
+                  <Tag ok={quiz.status === 'Published'}>{QUIZ_STATUS[quiz.status] || quiz.status}</Tag>
+                  <button
+                    className="btn outline"
+                    disabled={action.busy}
+                    onClick={() => setSelectedId(quiz.id)}
+                  >
+                    {quiz.status === 'Draft' ? 'Soạn Quiz' : 'Xem câu hỏi'}
+                  </button>
+                  {quiz.status !== 'Draft' && (
+                    <button className="btn outline" onClick={() => setStatsId(quiz.id)}>
+                      Thống kê
+                    </button>
+                  )}
                 </div>
-                <Tag ok={quiz.status === 'Published'}>{QUIZ_STATUS[quiz.status] || quiz.status}</Tag>
-                <button className="btn outline" disabled={action.busy} onClick={() => setSelectedId(quiz.id)}>
-                  {quiz.status === 'Draft' ? 'Soạn Quiz' : 'Xem câu hỏi'}
-                </button>
-              </div>
-            ))
-          ) : (
-            <Empty>Chưa có bài kiểm tra.</Empty>
-          )}
-        </div>
+              ))
+            ) : (
+              <Empty>Chưa có bài kiểm tra.</Empty>
+            )}
+          </div>
+        )}
       </Panel>
+      {statsId && (
+        <QuizStatistics key={statsId} quizId={statsId} token={token} close={() => setStatsId(null)} />
+      )}
       {selectedId && (
         <QuizEditor
           key={selectedId}
@@ -431,9 +525,7 @@ export function StudentQuizzes({ token, quizzes }) {
       async () => {
         // Quiz có giới hạn thời gian cho nộp thiếu (câu bỏ trống tính sai); Quiz thường phải trả lời đủ.
         const payload = taking.info?.attemptId
-          ? taking.questions
-              .filter(question => answers[question.id])
-              .map(question => ({ questionId: question.id, selectedOptionId: Number(answers[question.id]) }))
+          ? taking.questions.map(question => answerPayload(question, answers[question.id])).filter(Boolean)
           : submissionAnswers(taking, answers);
         if (taking.info?.attemptId && !automatic && payload.length < taking.questions.length) {
           if (
@@ -566,7 +658,8 @@ export function StudentQuizzes({ token, quizzes }) {
               )}
               {taking.description && <p>{taking.description}</p>}
               <p className="muted">
-                Đã trả lời {Object.keys(answers).length}/{taking.questions.length} câu.
+                Đã trả lời {taking.questions.filter(q => answerPayload(q, answers[q.id])).length}/
+                {taking.questions.length} câu.
                 {taking.info?.attemptId
                   ? ' Nếu lỡ tải lại trang, bấm Làm bài để tiếp tục đúng lượt này (lựa chọn chưa nộp sẽ mất).'
                   : ' Lựa chọn chưa nộp sẽ mất khi đóng bài, rời màn hình hoặc làm mới trang.'}
@@ -575,19 +668,34 @@ export function StudentQuizzes({ token, quizzes }) {
                 <fieldset className="question-item" key={question.id}>
                   <legend>
                     Câu {index + 1}. {question.content}
+                    {question.type === 'Multi' && <small className="muted"> (chọn tất cả đáp án đúng)</small>}
                   </legend>
-                  {question.options.map(option => (
-                    <label className="checkboxline" key={option.id}>
-                      <input
-                        required={!taking.info?.attemptId}
-                        type="radio"
-                        name={`quiz-question-${question.id}`}
-                        checked={answers[question.id] === option.id}
-                        onChange={() => setAnswers({ ...answers, [question.id]: option.id })}
-                      />
-                      <span>{option.content}</span>
-                    </label>
-                  ))}
+                  {question.options.map(option => {
+                    const multi = question.type === 'Multi';
+                    const current = answers[question.id];
+                    const checked = multi ? (current || []).includes(option.id) : current === option.id;
+                    return (
+                      <label className="checkboxline" key={option.id}>
+                        <input
+                          required={!taking.info?.attemptId && !multi}
+                          type={multi ? 'checkbox' : 'radio'}
+                          name={`quiz-question-${question.id}`}
+                          checked={checked}
+                          onChange={() =>
+                            setAnswers({
+                              ...answers,
+                              [question.id]: multi
+                                ? checked
+                                  ? (current || []).filter(id => id !== option.id)
+                                  : [...(current || []), option.id]
+                                : option.id,
+                            })
+                          }
+                        />
+                        <span>{option.content}</span>
+                      </label>
+                    );
+                  })}
                 </fieldset>
               ))}
               <div className="actions">
@@ -609,7 +717,7 @@ export function StudentQuizzes({ token, quizzes }) {
           </form>
         )}
       </Panel>
-      {resultId && <ResultDetail key={resultId} token={token} attemptId={resultId} />}
+      {resultId && <ResultDetail key={resultId} token={token} attemptId={resultId} student />}
     </>
   );
 }
