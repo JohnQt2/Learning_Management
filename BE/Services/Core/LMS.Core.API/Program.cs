@@ -66,7 +66,6 @@ app.Use(async (context, next) =>
 });
 app.UseCors(CorsSetup.PolicyName);
 app.UseAuthentication();
-app.UseMiddleware<PasswordChangeGate>();
 app.UseRateLimiter();
 app.UseAuthorization();
 if (app.Environment.IsDevelopment()) { app.UseSwagger(); app.UseSwaggerUI(); }

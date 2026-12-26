@@ -100,28 +100,3 @@ public static class NotificationType
     public const string Quiz = "Quiz";
     public const string ForumReply = "ForumReply";
 }
-/// <summary>Loại thao tác ghi vào nhật ký hệ thống.</summary>
-public static class AuditAction
-{
-    public const string LoginSuccess = "Login.Success";
-    public const string LoginFailed = "Login.Failed";
-    public const string PasswordChanged = "Password.Changed";
-    public const string UserCreate = "User.Create";
-    public const string UserImport = "User.Import";
-    public const string UserUpdate = "User.Update";
-    public const string UserLock = "User.Lock";
-    public const string UserUnlock = "User.Unlock";
-    public const string UserResetPassword = "User.ResetPassword";
-    public const string CourseCreate = "Course.Create";
-    public const string CourseUpdate = "Course.Update";
-    public const string CourseAssignLecturer = "Course.AssignLecturer";
-    public const string CourseHide = "Course.Hide";
-    public const string CourseShow = "Course.Show";
-    public const string CourseDelete = "Course.Delete";
-    public const string CourseRestore = "Course.Restore";
-    public const string EnrollmentAdd = "Enrollment.Add";
-    public const string EnrollmentRemove = "Enrollment.Remove";
-    public const string CategoryCreate = "Category.Create";
-    public const string CategoryUpdate = "Category.Update";
-    public const string CategoryDelete = "Category.Delete";
-}

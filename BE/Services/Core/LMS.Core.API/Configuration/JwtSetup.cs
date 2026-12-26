@@ -46,8 +46,6 @@ public static class JwtSetup
                     if (!int.TryParse(ctx.Principal?.FindFirst("sv")?.Value, out var securityVersion) ||
                         !await auth.IsSessionValidAsync(userId, role, securityVersion, ctx.HttpContext.RequestAborted))
                         ctx.Fail("Session is no longer valid");
-                    else if (await auth.MustChangePasswordAsync(userId, ctx.HttpContext.RequestAborted))
-                        ctx.HttpContext.Items[LMS.Core.API.Middleware.PasswordChangeGate.ItemKey] = true;
                 },
                 OnChallenge = async ctx =>
                 {

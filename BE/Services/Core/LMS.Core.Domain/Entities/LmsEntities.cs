@@ -13,9 +13,6 @@ public sealed class User
     public string Role { get; set; } = Roles.Student;
     public bool IsLocked { get; set; }
     public int SecurityVersion { get; set; }
-    // Bắt đổi mật khẩu ở lần đăng nhập kế tiếp (tài khoản do admin cấp hoặc vừa đặt lại mật khẩu).
-    public bool MustChangePassword { get; set; }
-    public DateTime? LastLoginAt { get; set; }
 }
 public sealed class Course
 {
@@ -24,12 +21,6 @@ public sealed class Course
     public string Title { get; set; } = "";
     public string Description { get; set; } = "";
     public string JoinCode { get; set; } = "";
-    // Hiển thị như HUCE LMS: nhóm chuyên môn (danh mục) và học kỳ, VD "HK1 2026-2027".
-    public string Category { get; set; } = "";
-    public string Semester { get; set; } = "";
-    // Ẩn: sinh viên không thấy và không vào được. DeletedAt: đã xóa (vào thùng rác), admin có thể khôi phục.
-    public bool IsHidden { get; set; }
-    public DateTime? DeletedAt { get; set; }
     public int LecturerId { get; set; }
     public User Lecturer { get; set; } = null!;
 }
@@ -119,8 +110,6 @@ public sealed class Quiz
     public string Description { get; set; } = "";
     public string Status { get; set; } = QuizStatus.Draft;
     public DateTime? PublishedAt { get; set; }
-    // Chủ đề chứa Quiz trên trang khóa học; null = mục "Chung".
-    public int? TopicId { get; set; }
     // Cấu hình theo Moodle (FR24). Giá trị mặc định giữ đúng hành vi cũ: không giới hạn giờ, 1 lượt, xem đủ kết quả.
     public DateTime? OpenAt { get; set; }
     public DateTime? CloseAt { get; set; }
@@ -358,32 +347,4 @@ public sealed class AiUsageLog
     public int ProviderRequestCount { get; set; }
     public long DurationMilliseconds { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-}
-/// <summary>Lần truy cập gần nhất của một người vào khóa học (danh sách thành viên, khóa học truy cập gần đây).</summary>
-public sealed class CourseAccess
-{
-    public int Id { get; set; }
-    public int CourseId { get; set; }
-    public int UserId { get; set; }
-    public DateTime LastAccessAt { get; set; }
-}
-/// <summary>Nhóm chuyên môn (danh mục khóa học) do admin quản lý; giảng viên chọn khi tạo khóa học.</summary>
-public sealed class CourseCategory
-{
-    public int Id { get; set; }
-    public string Name { get; set; } = "";
-    public string Description { get; set; } = "";
-    public int SortOrder { get; set; }
-}
-/// <summary>Nhật ký hệ thống: đăng nhập và các thao tác quản trị. ActorId null = chưa xác định người (VD: đăng nhập sai).</summary>
-public sealed class AuditLog
-{
-    public int Id { get; set; }
-    public DateTime At { get; set; }
-    public int? ActorId { get; set; }
-    public string ActorName { get; set; } = "";
-    public string Action { get; set; } = "";
-    public string TargetType { get; set; } = "";
-    public int? TargetId { get; set; }
-    public string Detail { get; set; } = "";
 }

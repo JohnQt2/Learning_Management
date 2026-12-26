@@ -23,7 +23,7 @@ public sealed class QuizService : IQuizService
 
     public static QuizSettingsDto Settings(Quiz x) => new(AsUtc(x.OpenAt), AsUtc(x.CloseAt), x.TimeLimitMinutes, x.MaxAttempts, x.GradingMethod,
         x.PassGrade, x.ShuffleQuestions, x.ShuffleOptions, x.ReviewShowDetails, x.ReviewShowAnswers);
-    private static QuizDto Map(Quiz x) => new(x.Id, x.CourseId, x.Title, x.Status, x.PublishedAt, x.Description, x.QuizQuestions.Count, x.Revision, Settings(x), x.TopicId);
+    private static QuizDto Map(Quiz x) => new(x.Id, x.CourseId, x.Title, x.Status, x.PublishedAt, x.Description, x.QuizQuestions.Count, x.Revision, Settings(x));
     /// <summary>SQLite trả DateTime Kind=Unspecified; mọi mốc thời gian được lưu theo UTC.</summary>
     public static DateTime? AsUtc(DateTime? value) => value is null ? null
         : value.Value.Kind == DateTimeKind.Local ? value.Value.ToUniversalTime() : DateTime.SpecifyKind(value.Value, DateTimeKind.Utc);
@@ -94,9 +94,7 @@ public sealed class QuizService : IQuizService
         await _courses.RequireOwnerAsync(request.CourseId, lecturerId, ct);
         ValidateDetails(request.Title, request.Description);
         var ids = await ValidateQuestionIdsAsync(request.CourseId, request.QuestionIds ?? new(), false, ct);
-        if (request.TopicId is int topicId && !await _db.Topics.AnyAsync(t => t.Id == topicId && t.CourseId == request.CourseId, ct))
-            throw new AppException(400, "Chủ đề không thuộc khóa học");
-        var quiz = new Quiz { CourseId = request.CourseId, Title = request.Title.Trim(), Description = request.Description?.Trim() ?? "", TopicId = request.TopicId,
+        var quiz = new Quiz { CourseId = request.CourseId, Title = request.Title.Trim(), Description = request.Description?.Trim() ?? "",
             QuizQuestions = ids.Select(id => new QuizQuestion { QuestionId = id }).ToList() };
         _db.Quizzes.Add(quiz);
         await _db.SaveChangesAsync(ct);
