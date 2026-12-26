@@ -34,6 +34,9 @@ public class LmsDbContext : DbContext
     public DbSet<CourseAiSetting> CourseAiSettings => Set<CourseAiSetting>();
     public DbSet<MaterialSummary> MaterialSummaries => Set<MaterialSummary>();
     public DbSet<AiUsageLog> AiUsageLogs => Set<AiUsageLog>();
+    public DbSet<CourseAccess> CourseAccesses => Set<CourseAccess>();
+    public DbSet<CourseCategory> CourseCategories => Set<CourseCategory>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void OnModelCreating(ModelBuilder m)
     {
@@ -54,6 +57,23 @@ public class LmsDbContext : DbContext
         m.Entity<User>().Property(x => x.SecurityVersion).IsConcurrencyToken().HasDefaultValue(0);
         m.Entity<Course>().Property(x => x.Code).HasMaxLength(40).IsRequired();
         m.Entity<Course>().Property(x => x.JoinCode).HasMaxLength(12).IsRequired();
+        m.Entity<Course>().Property(x => x.Category).HasMaxLength(150).HasDefaultValue("");
+        m.Entity<Course>().Property(x => x.Semester).HasMaxLength(40).HasDefaultValue("");
+        m.Entity<CourseAccess>().HasIndex(x => new { x.UserId, x.CourseId }).IsUnique();
+        m.Entity<CourseAccess>().HasIndex(x => x.CourseId);
+        m.Entity<Quiz>().HasIndex(x => x.TopicId);
+        m.Entity<User>().Property(x => x.MustChangePassword).HasDefaultValue(false);
+        m.Entity<Course>().Property(x => x.IsHidden).HasDefaultValue(false);
+        m.Entity<CourseCategory>().Property(x => x.Name).HasMaxLength(150).IsRequired();
+        m.Entity<CourseCategory>().Property(x => x.Description).HasMaxLength(500).HasDefaultValue("");
+        m.Entity<CourseCategory>().HasIndex(x => x.Name).IsUnique();
+        m.Entity<AuditLog>().Property(x => x.ActorName).HasMaxLength(100).HasDefaultValue("");
+        m.Entity<AuditLog>().Property(x => x.Action).HasMaxLength(60).IsRequired();
+        m.Entity<AuditLog>().Property(x => x.TargetType).HasMaxLength(40).HasDefaultValue("");
+        m.Entity<AuditLog>().Property(x => x.Detail).HasMaxLength(500).HasDefaultValue("");
+        m.Entity<AuditLog>().HasIndex(x => x.At);
+        m.Entity<AuditLog>().HasIndex(x => new { x.Action, x.At });
+        m.Entity<AuditLog>().HasIndex(x => x.ActorId);
         m.Entity<Question>().Property(x => x.Status).HasMaxLength(20).IsConcurrencyToken();
         m.Entity<Question>().Property(x => x.Difficulty).HasMaxLength(20);
         m.Entity<Quiz>().Property(x => x.Status).HasMaxLength(20).IsConcurrencyToken();
