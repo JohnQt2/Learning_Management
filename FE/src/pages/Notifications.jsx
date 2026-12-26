@@ -38,7 +38,21 @@ export function NotificationBell({ token, onOpenCourse }) {
         aria-label={`Thông báo, ${data.unreadCount} chưa đọc`}
         onClick={() => setOpen(!open)}
       >
-        🔔 Thông báo{data.unreadCount > 0 && <span className="badge">{data.unreadCount}</span>}
+        <svg
+          viewBox="0 0 24 24"
+          width="20"
+          height="20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" />
+        </svg>
+        <span>Thông báo</span>
+        {data.unreadCount > 0 && <span className="badge">{data.unreadCount}</span>}
       </button>
       {open && (
         <div className="bell-menu" role="dialog" aria-label="Danh sách thông báo">
