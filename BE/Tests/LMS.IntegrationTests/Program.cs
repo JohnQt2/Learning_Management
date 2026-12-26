@@ -78,7 +78,10 @@ internal static class IntegrationEntry
             using var student = Authenticated(factory, studentToken);
             var profile = await Send(student, "GET", "/api/auth/me", null, 200, "student profile");
             Check(profile!["role"]!.GetValue<string>() == "Student" && profile["fullName"]!.GetValue<string>() == "Sinh viên HTTP", "no role escalation / profile full name");
-            Check(!profile.ToJsonString().Contains("password", StringComparison.OrdinalIgnoreCase), "profile excludes password hash");
+            // Cờ "mustChangePassword" chỉ là true/false (bắt đổi mật khẩu tạm); ngoài cờ này không được có dữ liệu mật khẩu.
+            Check(profile["mustChangePassword"]!.GetValue<bool>() == false, "profile excludes password hash: flag is a plain boolean");
+            var withoutFlag = profile.DeepClone().AsObject(); withoutFlag.Remove("mustChangePassword");
+            Check(!withoutFlag.ToJsonString().Contains("password", StringComparison.OrdinalIgnoreCase), "profile excludes password hash");
             await Send(publicClient, "POST", "/api/auth/register", new { username = "http_student", fullName = "Duplicate", password }, 409, "duplicate username");
             await Send(student, "POST", "/api/courses", new { code = "NOPE", title = "Denied" }, 403, "student lecturer API denied");
             await Send(teacher, "GET", "/api/admin/users", null, 403, "lecturer admin API denied");

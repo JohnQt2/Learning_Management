@@ -69,7 +69,10 @@ internal static class ProfileEntry
             var profile = await Send(student, "GET", "/api/auth/me", null, 200);
             Check(profile!["email"]!.GetValue<string>() == "initial@example.com" && profile["createdAt"] != null, "new registration stores email and creation date");
             Check(profile["role"]!.GetValue<string>() == "Student" && !profile["isLocked"]!.GetValue<bool>() && profile["courses"]!.AsArray().Count == 0, "registration cannot set protected fields; empty membership is real");
-            Check(!profile.ToJsonString().Contains("password", StringComparison.OrdinalIgnoreCase), "profile excludes password data");
+            // Cờ "mustChangePassword" chỉ là true/false (bắt đổi mật khẩu tạm); ngoài cờ này không được có dữ liệu mật khẩu.
+            Check(profile["mustChangePassword"]!.GetValue<bool>() == false, "profile excludes password data: flag is a plain boolean");
+            var withoutFlag = profile.DeepClone().AsObject(); withoutFlag.Remove("mustChangePassword");
+            Check(!withoutFlag.ToJsonString().Contains("password", StringComparison.OrdinalIgnoreCase), "profile excludes password data");
 
             var updated = await Send(student, "PUT", "/api/auth/me", new
             {

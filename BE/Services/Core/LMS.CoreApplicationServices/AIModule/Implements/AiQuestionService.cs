@@ -38,6 +38,10 @@ public sealed class AiQuestionService : IAiQuestionService
     public async Task<List<QuestionDto>> GenerateAsync(GenerateRequest request, int lecturerId, CancellationToken ct)
     {
         var material = await RequireMaterialAsync(request, lecturerId, ct);
+        var questionType = request.QuestionType ?? QuestionType.Single;
+        if (!QuestionType.IsValid(questionType)) throw new AppException(400, "Loại câu hỏi chỉ nhận Single, Multi hoặc TrueFalse");
+        if (!await AiAssistModule.Implements.AiAssistService.IsEnabledAsync(_db, material.CourseId, AiFeature.Questions, ct))
+            throw new AppException(403, "Giảng viên đã tắt tính năng AI sinh câu hỏi cho khóa học này");
         var plan = AiGenerationPlanner.Build(material.Id, material.ExtractedText, request.Count, _limits);
         var budget = new AiRequestBudget(_limits.MaxRequests);
         var timer = Stopwatch.StartNew();
@@ -50,15 +54,15 @@ public sealed class AiQuestionService : IAiQuestionService
             foreach (var chunk in plan.Chunks)
             {
                 var source = material.ExtractedText[chunk.StartCharacter..chunk.EndCharacter];
-                var json = await _client.GenerateJsonAsync(source, chunk.QuestionCount, request.Difficulty, budget, deadline.Token);
-                foreach (var row in QuestionJsonValidator.Parse(json, chunk.QuestionCount))
+                var json = await _client.GenerateJsonAsync(source, chunk.QuestionCount, request.Difficulty, questionType, budget, deadline.Token);
+                foreach (var row in QuestionJsonValidator.Parse(json, chunk.QuestionCount, questionType))
                 {
                     if (!seen.Add(row.Content.Trim())) continue;
                     questions.Add(new Question
                     {
                         CourseId = material.CourseId, TopicId = material.TopicId, MaterialId = material.Id,
                         Content = row.Content.Trim(), Explanation = row.Explanation, Source = QuestionSource.AI, Status = QuestionStatus.Draft,
-                        Difficulty = request.Difficulty, SourceChunkIndex = chunk.Index,
+                        Difficulty = request.Difficulty, SourceChunkIndex = chunk.Index, Type = questionType,
                         SourceStartCharacter = chunk.StartCharacter, SourceEndCharacter = chunk.EndCharacter,
                         Options = row.Options.Select(o => new AnswerOption { Content = o.Content, IsCorrect = o.IsCorrect }).ToList()
                     });
@@ -110,8 +114,15 @@ public sealed class AiQuestionService : IAiQuestionService
             if (tx != null) await tx.RollbackAsync(CancellationToken.None);
             throw;
         }
-        return questions.Select(QuestionService.Map).ToList();
+        // Cảnh báo câu trùng (FR36): so nội dung đã chuẩn hóa với các câu chưa bị loại trong ngân hàng của khóa học.
+        var newIds = questions.Select(q => q.Id).ToList();
+        var existing = await _db.Questions.AsNoTracking().Where(q => q.CourseId == material.CourseId && q.Status != QuestionStatus.Rejected && !newIds.Contains(q.Id))
+            .Select(q => new { q.Id, q.Content }).ToListAsync(ct);
+        var index = existing.GroupBy(q => Normalize(q.Content)).ToDictionary(g => g.Key, g => g.Min(q => q.Id));
+        return questions.Select(q => QuestionService.Map(q) with { DuplicateOfId = index.TryGetValue(Normalize(q.Content), out var dup) ? dup : null }).ToList();
     }
+    private static string Normalize(string text)
+        => new string(text.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
 
     private async Task<LearningMaterial> RequireMaterialAsync(GenerateRequest request, int lecturerId, CancellationToken ct)
     {

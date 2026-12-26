@@ -399,7 +399,8 @@ test('hash route parses views, course and tab', async () => {
 test('route is limited to views allowed for the role', async () => {
   const { parseRoute, routeForRole } = await import('../src/utils.js');
   assert.equal(routeForRole(parseRoute('#/admin'), 'Student').view, 'dashboard');
-  assert.equal(routeForRole(parseRoute('#/courses/5'), 'Admin').view, 'admin');
+  assert.equal(routeForRole(parseRoute('#/courses/5'), 'Admin').view, 'courses');
+  assert.equal(routeForRole(parseRoute('#/history'), 'Admin').view, 'admin');
   assert.equal(routeForRole(parseRoute('#/history'), 'Lecturer').view, 'dashboard');
   assert.equal(routeForRole(parseRoute('#/recommendations'), 'Student').view, 'recommendations');
 });

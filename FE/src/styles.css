@@ -1301,3 +1301,175 @@ legend {
   background: #fdecea;
   color: #b42318;
 }
+
+/* Đợt 5: diễn đàn, chuông thông báo, AI, thống kê Quiz */
+.bell {
+  position: relative;
+}
+.bell .badge {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #d92d20;
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+.bell-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 20;
+  width: min(360px, 92vw);
+  max-height: 420px;
+  overflow: auto;
+  background: #fff;
+  border: 1px solid #e8edf6;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.15);
+  padding: 8px;
+}
+.bell-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 6px 8px;
+}
+.bell-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  padding: 8px;
+  cursor: pointer;
+  font: inherit;
+}
+.bell-item:hover {
+  background: #f5f7fb;
+}
+.bell-item.unread span {
+  font-weight: 600;
+}
+.bell-item small {
+  color: #8896a9;
+  font-size: 11px;
+}
+.forum-post {
+  border: 1px solid #e8edf6;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.forum-post.lecturer {
+  border-left: 4px solid #2f6fed;
+}
+.forum-post header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.forum-post header small {
+  color: #8896a9;
+  font-size: 11px;
+}
+.ai-box {
+  background: #f4f1ff;
+  border: 1px solid #e2dbff;
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-top: 6px;
+}
+.ai-box small {
+  color: #6b5bd2;
+  font-size: 11px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #f5f7fb;
+  border-radius: 14px;
+  padding: 2px 4px 2px 10px;
+  font-size: 13px;
+}
+.inline-select {
+  max-width: 200px;
+}
+.histogram {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 6px;
+  align-items: end;
+  height: 160px;
+  margin: 12px 0;
+}
+.histogram-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  height: 100%;
+  gap: 4px;
+}
+.histogram-bar {
+  width: 100%;
+  min-height: 2px;
+  background: #2f6fed;
+  border-radius: 4px 4px 0 0;
+}
+.histogram-col small,
+.histogram-count {
+  font-size: 11px;
+  color: #5b6b82;
+}
+.meter {
+  height: 6px;
+  background: #e8edf6;
+  border-radius: 3px;
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+.meter div {
+  height: 100%;
+  background: #12b76a;
+}
+.gradebook td.left {
+  text-align: left;
+}
+.gradebook small.correct {
+  color: #067647;
+}
+
+/* NFR17: màn hình hẹp 375 px */
+@media (max-width: 480px) {
+  .item-row,
+  .item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .formgrid {
+    grid-template-columns: 1fr !important;
+  }
+  .actions {
+    flex-wrap: wrap;
+  }
+  .countdown {
+    position: sticky;
+    top: 0;
+    width: 100%;
+  }
+  .histogram {
+    height: 120px;
+    gap: 3px;
+  }
+  .bell-menu {
+    right: -40px;
+  }
+}

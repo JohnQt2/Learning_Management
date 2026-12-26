@@ -1,3 +1,4 @@
+using LMS.Constants;
 using LMS.Core.Domain.Entities;
 using LMS.Core.Infrastructure.Persistence;
 using LMS.CoreApplicationServices.AnnouncementModule.Abstracts;
@@ -40,6 +41,8 @@ public sealed class AnnouncementService : IAnnouncementService
         var a = new Announcement { CourseId = courseId, AuthorId = lecturerId, Title = request.Title.Trim(), Body = request.Body.Trim(),
             IsPinned = request.IsPinned, CreatedAt = _clock.GetUtcNow().UtcDateTime };
         _db.Announcements.Add(a);
+        await _db.SaveChangesAsync(ct);
+        await Notifier.ForCourseStudentsAsync(_db, courseId, NotificationType.Announcement, a.Id, $"Thông báo mới: {a.Title}", a.CreatedAt, ct);
         await _db.SaveChangesAsync(ct);
         await _db.Entry(a).Reference(x => x.Author).LoadAsync(ct);
         await _db.Entry(a).Reference(x => x.Course).LoadAsync(ct);

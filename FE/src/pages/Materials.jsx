@@ -486,10 +486,11 @@ function MaterialPreview({ token, material, mode, onClose }) {
   );
 }
 
-function AiGeneration({ token, materials, onChange, materialId, onSelectMaterial }) {
+export function AiGeneration({ token, materials, onChange, materialId, onSelectMaterial }) {
   const status = useLoad(signal => api('/api/ai/questions/status', { token, signal }), [token]);
   const [count, setCount] = useState(3),
-    [difficulty, setDifficulty] = useState('Medium');
+    [difficulty, setDifficulty] = useState('Medium'),
+    [questionType, setQuestionType] = useState('Single');
   const action = useAction();
   const eligible = materials.filter(material => material.canGenerateAI);
   const isGemini = status.data?.enabled && status.data?.mode?.toLowerCase() === 'gemini';
@@ -524,7 +525,7 @@ function AiGeneration({ token, materials, onChange, materialId, onSelectMaterial
         const data = await api('/api/ai/questions/generate', {
           token,
           method: 'POST',
-          body: { materialId: Number(selected), count: Number(count), difficulty },
+          body: { materialId: Number(selected), count: Number(count), difficulty, questionType },
         });
         onChange();
         return data;
@@ -585,6 +586,16 @@ function AiGeneration({ token, materials, onChange, materialId, onSelectMaterial
                             <option value="Easy">Dễ</option>
                             <option value="Medium">Trung bình</option>
                             <option value="Hard">Khó</option>
+                          </select>
+                        </Field>
+                        <Field label="Loại câu hỏi">
+                          <select
+                            value={questionType}
+                            onChange={event => setQuestionType(event.target.value)}
+                          >
+                            <option value="Single">Một đáp án</option>
+                            <option value="Multi">Nhiều đáp án</option>
+                            <option value="TrueFalse">Đúng/Sai</option>
                           </select>
                         </Field>
                       </div>
