@@ -99,7 +99,7 @@ export function StudentDashboard({ token, onOpenCourse }) {
               select={setAttemptId}
             />
           </Panel>
-          {attemptId && <ResultDetail key={attemptId} token={token} attemptId={attemptId} />}
+          {attemptId && <ResultDetail key={attemptId} token={token} attemptId={attemptId} student />}
           <Panel
             title="Chủ đề cần ôn tập"
             subtitle="Gợi ý theo quy tắc: tỷ lệ trả lời đúng dưới 60% từ các bài đã nộp."

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { api } from '../api.js';
-import { Empty, Field, Notice, Panel, Tag, useAction } from '../shared.jsx';
+import { Empty, Field, Notice, Panel, Tag, useAction, useLoad } from '../shared.jsx';
 import { formatTime, ROLES, validateAccount, validateProfile } from '../utils.js';
 
 export function AccountFields({ value, onChange, registration = true }) {
@@ -58,6 +58,9 @@ export function AccountFields({ value, onChange, registration = true }) {
 
 export function AuthPage({ onSignIn }) {
   const [mode, setMode] = useState('login');
+  // Tài khoản do quản trị viên cấp: ẩn đăng ký khi máy chủ tắt tự đăng ký.
+  const health = useLoad(signal => api('/api/health', { signal }), []);
+  const selfRegistration = health.data?.selfRegistration === true;
   const [credentials, setCredentials] = useState({ username: '', fullName: '', email: '', password: '' });
   const [confirmation, setConfirmation] = useState('');
   const action = useAction();
@@ -112,17 +115,21 @@ export function AuthPage({ onSignIn }) {
             </button>
           </fieldset>
         </form>
-        <button
-          className="btn outline text-link"
-          disabled={action.busy}
-          onClick={() => {
-            setMode(mode === 'login' ? 'register' : 'login');
-            setCredentials({ username: '', fullName: '', email: '', password: '' });
-            setConfirmation('');
-          }}
-        >
-          {mode === 'login' ? 'Chưa có tài khoản? Đăng ký sinh viên' : 'Đã có tài khoản? Đăng nhập'}
-        </button>
+        {selfRegistration || mode === 'register' ? (
+          <button
+            className="btn outline text-link"
+            disabled={action.busy}
+            onClick={() => {
+              setMode(mode === 'login' ? 'register' : 'login');
+              setCredentials({ username: '', fullName: '', email: '', password: '' });
+              setConfirmation('');
+            }}
+          >
+            {mode === 'login' ? 'Chưa có tài khoản? Đăng ký sinh viên' : 'Đã có tài khoản? Đăng nhập'}
+          </button>
+        ) : (
+          <p className="muted">Chưa có tài khoản? Liên hệ quản trị viên hoặc phòng đào tạo để được cấp.</p>
+        )}
       </Panel>
       <Panel title="Một không gian học tập chung" subtitle="Dành cho sinh viên, giảng viên và quản trị viên.">
         <ul className="feature-list">
@@ -133,7 +140,7 @@ export function AuthPage({ onSignIn }) {
             Giảng viên soạn câu hỏi hoặc sinh bản nháp từ nội dung học liệu bằng Gemini khi được cấu hình.
           </li>
         </ul>
-        <p className="muted">Tài khoản giảng viên được quản trị viên cấp.</p>
+        <p className="muted">Tài khoản sinh viên và giảng viên do quản trị viên cấp.</p>
       </Panel>
     </div>
   );

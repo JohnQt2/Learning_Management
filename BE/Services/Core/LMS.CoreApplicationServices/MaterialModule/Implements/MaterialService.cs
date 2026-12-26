@@ -1,3 +1,4 @@
+using LMS.Constants;
 using LMS.Core.Domain.Entities;
 using LMS.Core.Infrastructure.Adapters;
 using LMS.Core.Infrastructure.Persistence;
@@ -31,8 +32,11 @@ public sealed class MaterialService : IMaterialService
     public async Task<List<MaterialDto>> ListAsync(int courseId, int userId, string role, CancellationToken ct)
     {
         await _courses.RequireMemberAsync(courseId, userId, role, ct);
+        // Sinh viên không thấy học liệu thuộc chủ đề ẩn hoặc đang bị giới hạn truy cập (FR31).
+        var blocked = role == Roles.Student
+            ? (await TopicAccess.LockedForStudentAsync(_db, courseId, userId, DateTime.UtcNow, ct)).Keys.ToList() : new List<int>();
         // Project counts/metadata in SQL; never materialize every document's full text for a list.
-        return await _db.LearningMaterials.AsNoTracking().Where(m => m.CourseId == courseId && !m.IsDeleted)
+        return await _db.LearningMaterials.AsNoTracking().Where(m => m.CourseId == courseId && !m.IsDeleted && !blocked.Contains(m.TopicId))
             .OrderByDescending(m => m.Id).Select(m => new MaterialDto(m.Id, m.CourseId, m.TopicId, m.Title, m.OriginalFileName,
                 m.ExtractedText.Trim() != "", m.FileFormat, m.ContentType, m.SizeBytes, m.UploadedById, m.UploadedAt,
                 m.ExtractionStatus == "Legacy" && m.ExtractedText.Trim() != "" ? "Extracted" : m.ExtractionStatus,
@@ -87,11 +91,19 @@ public sealed class MaterialService : IMaterialService
             throw;
         }
     }
+    private async Task RequireTopicOpenAsync(int courseId, int topicId, int userId, string role, CancellationToken ct)
+    {
+        if (role != Roles.Student) return;
+        var locked = await TopicAccess.LockedForStudentAsync(_db, courseId, userId, DateTime.UtcNow, ct);
+        if (locked.TryGetValue(topicId, out var reason))
+            throw new AppException(403, reason == TopicAccess.Hidden ? "Chủ đề đang ẩn" : $"Chủ đề chưa mở: {reason}");
+    }
     public async Task<(Stream Stream, string Name, string ContentType)> DownloadAsync(int materialId, int userId, string role, CancellationToken ct)
     {
         var m = await _db.LearningMaterials.AsNoTracking().FirstOrDefaultAsync(x => x.Id == materialId && !x.IsDeleted, ct)
             ?? throw new AppException(404, "Không tìm thấy học liệu");
         await _courses.RequireMemberAsync(m.CourseId, userId, role, ct);
+        await RequireTopicOpenAsync(m.CourseId, m.TopicId, userId, role, ct);
         try
         {
             var stream = _storage.OpenRead(m.StoragePath);
@@ -110,6 +122,7 @@ public sealed class MaterialService : IMaterialService
         var material = await _db.LearningMaterials.AsNoTracking().FirstOrDefaultAsync(m => m.Id == materialId && !m.IsDeleted, ct)
             ?? throw new AppException(404, "Không tìm thấy học liệu");
         await _courses.RequireMemberAsync(material.CourseId, userId, role, ct);
+        await RequireTopicOpenAsync(material.CourseId, material.TopicId, userId, role, ct);
         var text = material.ExtractedText;
         var limit = _storage.Limits.MaxPreviewCharacters;
         // Do not split a UTF-16 surrogate pair when bounding a response.

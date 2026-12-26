@@ -68,7 +68,7 @@ public sealed class QuizService : IQuizService
         if (questions.Count != questionIds.Count || questions.Any(q => q.CourseId != courseId || q.Status != QuestionStatus.Approved))
             throw new AppException(400, "Chỉ chọn câu hỏi Approved thuộc cùng Course");
         foreach (var q in questions)
-            QuestionService.ValidateOptions(q.Content, q.Explanation, q.Options.Select(o => new OptionInput(o.Content, o.IsCorrect)).ToList());
+            QuestionService.ValidateOptions(q.Content, q.Explanation, q.Options.Select(o => new OptionInput(o.Content, o.IsCorrect)).ToList(), q.Type);
         return questionIds;
     }
     public async Task<List<QuizDto>> ListAsync(int courseId, int userId, string role, CancellationToken ct)
@@ -178,6 +178,8 @@ public sealed class QuizService : IQuizService
         quiz.Revision++;
         quiz.PublishedAt = Now;
         await _db.SaveChangesAsync(ct);
+        await Notifier.ForCourseStudentsAsync(_db, quiz.CourseId, NotificationType.Quiz, quiz.Id, $"Bài kiểm tra mới: {quiz.Title}", Now, ct);
+        await _db.SaveChangesAsync(ct);
         return Map(quiz);
     }
     private async Task<Quiz> PublishedQuizAsync(int quizId, int studentId, CancellationToken ct)
@@ -210,7 +212,7 @@ public sealed class QuizService : IQuizService
         {
             var options = q.Options.OrderBy(o => o.Id).Select(o => new TakeOptionDto(o.Id, o.Content)).ToList();
             if (quiz.ShuffleOptions) Shuffle(options, random);
-            return new TakeQuestionDto(q.Id, q.Content, options);
+            return new TakeQuestionDto(q.Id, q.Content, options, q.Type);
         }).ToList();
     }
     private static void Shuffle<T>(List<T> items, Random random)
@@ -318,11 +320,22 @@ public sealed class QuizService : IQuizService
         foreach (var answer in answers)
         {
             var question = questions[answer.QuestionId];
-            var option = question.Options.SingleOrDefault(o => o.Id == answer.SelectedOptionId)
-                ?? throw new AppException(400, "Lựa chọn không thuộc Question");
-            if (question.Options.Count != 4 || question.Options.Count(o => o.IsCorrect) != 1)
+            if (!QuestionService.IsValidStored(question))
                 throw new AppException(409, "Quiz có câu hỏi không hợp lệ; liên hệ giảng viên");
-            mapped.Add(new StudentAnswer { QuestionId = question.Id, SelectedOptionId = option.Id, IsCorrect = option.IsCorrect });
+            // Câu nhiều đáp án: đúng khi tập phương án chọn trùng khớp tập đáp án đúng (chấm tất cả hoặc không, như mặc định Moodle).
+            var selected = question.Type == QuestionType.Multi && answer.SelectedOptionIds is { Count: > 0 } many
+                ? many.Distinct().ToList() : new List<int> { answer.SelectedOptionId };
+            if (question.Type != QuestionType.Multi && answer.SelectedOptionIds is { Count: > 1 })
+                throw new AppException(400, "Câu một đáp án chỉ được chọn một phương án");
+            if (selected.Any(id => question.Options.All(o => o.Id != id)))
+                throw new AppException(400, "Lựa chọn không thuộc Question");
+            var correctIds = question.Options.Where(o => o.IsCorrect).Select(o => o.Id).ToHashSet();
+            var isCorrect = correctIds.SetEquals(selected);
+            mapped.Add(new StudentAnswer
+            {
+                QuestionId = question.Id, SelectedOptionId = selected[0], IsCorrect = isCorrect,
+                SelectedOptionIds = question.Type == QuestionType.Multi ? string.Join(',', selected.OrderBy(x => x)) : ""
+            });
         }
         var correct = mapped.Count(a => a.IsCorrect);
         var total = questions.Count;
@@ -357,5 +370,41 @@ public sealed class QuizService : IQuizService
             throw new AppException(409, "Sinh viên đã nộp Quiz này");
         }
         return new(attempt.Id, score, correct, total, attempt.AttemptNo, quiz.PassGrade is decimal pass ? score >= pass : null);
+    }
+
+    public async Task<QuizStatisticsDto> StatisticsAsync(int quizId, int lecturerId, CancellationToken ct)
+    {
+        var quiz = await _db.Quizzes.AsNoTracking().Include(q => q.QuizQuestions).ThenInclude(qq => qq.Question).ThenInclude(q => q.Options)
+            .Include(q => q.QuizQuestions).ThenInclude(qq => qq.Question).ThenInclude(q => q.Topic)
+            .SingleOrDefaultAsync(q => q.Id == quizId, ct) ?? throw new AppException(404, "Không thấy Quiz");
+        await _courses.RequireOwnerAsync(quiz.CourseId, lecturerId, ct);
+        var attempts = await _db.QuizAttempts.AsNoTracking().Include(a => a.StudentAnswers)
+            .Where(a => a.QuizId == quizId && a.Status == AttemptStatus.Submitted).ToListAsync(ct);
+        var distribution = new int[10];
+        foreach (var a in attempts) distribution[Math.Clamp((int)Math.Floor(a.Score), 0, 9)]++;
+        var scores = attempts.Select(a => a.Score).OrderBy(x => x).ToList();
+        decimal? median = scores.Count == 0 ? null : scores.Count % 2 == 1 ? scores[scores.Count / 2]
+            : Math.Round((scores[scores.Count / 2 - 1] + scores[scores.Count / 2]) / 2, 2);
+        // Độ phân biệt: so tỷ lệ đúng của 27% lượt điểm cao nhất với 27% lượt điểm thấp nhất; cần ít nhất 4 lượt.
+        var groupSize = attempts.Count >= 4 ? Math.Max(1, (int)Math.Round(attempts.Count * 0.27)) : 0;
+        var ranked = attempts.OrderByDescending(a => a.Score).ThenBy(a => a.Id).ToList();
+        var top = ranked.Take(groupSize).ToList();
+        var bottom = ranked.Skip(ranked.Count - groupSize).ToList();
+        static bool Correct(QuizAttempt a, int questionId) => a.StudentAnswers.Any(x => x.QuestionId == questionId && x.IsCorrect);
+        static IEnumerable<int> Chosen(StudentAnswer x) => x.SelectedOptionIds.Length > 0
+            ? x.SelectedOptionIds.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse) : new[] { x.SelectedOptionId };
+        var questions = quiz.QuizQuestions.OrderBy(qq => qq.QuestionId).Select(qq => qq.Question).Select(q =>
+        {
+            var answers = attempts.SelectMany(a => a.StudentAnswers.Where(x => x.QuestionId == q.Id)).ToList();
+            var correct = answers.Count(x => x.IsCorrect);
+            double? discrimination = groupSize == 0 ? null
+                : Math.Round((top.Count(a => Correct(a, q.Id)) - bottom.Count(a => Correct(a, q.Id))) / (double)groupSize, 2);
+            var chosen = answers.SelectMany(Chosen).GroupBy(id => id).ToDictionary(g => g.Key, g => g.Count());
+            return new QuestionStatDto(q.Id, q.Content, q.Type, q.Topic?.Name ?? "", attempts.Count, answers.Count, correct,
+                attempts.Count == 0 ? 0 : Math.Round(100.0 * correct / attempts.Count, 1), discrimination,
+                q.Options.OrderBy(o => o.Id).Select(o => new OptionStatDto(o.Id, o.Content, o.IsCorrect, chosen.GetValueOrDefault(o.Id))).ToList());
+        }).ToList();
+        return new(quiz.Id, quiz.Title, attempts.Count, attempts.Select(a => a.StudentId).Distinct().Count(),
+            scores.Count == 0 ? null : Math.Round(scores.Average(), 2), median, distribution.ToList(), questions);
     }
 }

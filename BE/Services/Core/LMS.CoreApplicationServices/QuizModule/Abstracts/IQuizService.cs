@@ -15,4 +15,5 @@ public interface IQuizService
     Task<QuizTakeDto> TakeAsync(int quizId, int studentId, CancellationToken ct);
     Task<QuizTakeDto> StartAsync(int quizId, int studentId, CancellationToken ct);
     Task<SubmitResponse> SubmitAsync(int quizId, int studentId, SubmitRequest request, CancellationToken ct);
+    Task<QuizStatisticsDto> StatisticsAsync(int quizId, int lecturerId, CancellationToken ct);
 }
