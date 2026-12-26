@@ -3,19 +3,32 @@ import { api, downloadMaterial } from '../api.js';
 import { Empty, LoadState, Notice, Panel, Tag, useAction, useLoad } from '../shared.jsx';
 import { formatTime } from '../utils.js';
 
-export function ResultDetail({ token, attemptId }) {
+export function ResultDetail({ token, attemptId, student = false }) {
   const result = useLoad(
     signal => api(`/api/attempts/${attemptId}/result`, { token, signal }),
     [token, attemptId]
   );
   return (
     <Panel title={`Kết quả bài làm #${attemptId}`}>
-      <LoadState resource={result}>{result.data && <Result data={result.data} token={token} />}</LoadState>
+      <LoadState resource={result}>
+        {result.data && <Result data={result.data} token={token} attemptId={attemptId} student={student} />}
+      </LoadState>
     </Panel>
   );
 }
 
-function Result({ data, token }) {
+function Result({ data, token, attemptId, student }) {
+  const action = useAction();
+  const [explanations, setExplanations] = useState({});
+  async function explain(questionId) {
+    await action.run(async () => {
+      const answer = await api(`/api/attempts/${attemptId}/questions/${questionId}/explain`, {
+        token,
+        method: 'POST',
+      });
+      setExplanations(previous => ({ ...previous, [questionId]: answer }));
+    });
+  }
   return (
     <>
       <div className="result">
@@ -23,9 +36,10 @@ function Result({ data, token }) {
           {data.score}
           <small>/10</small>
         </div>
+        {data.passed != null && <Tag ok={data.passed}>{data.passed ? 'Đạt' : 'Chưa đạt'}</Tag>}
         <p>
-          Đúng {data.correctCount}/{data.totalQuestions} câu · Sai {data.totalQuestions - data.correctCount}{' '}
-          câu · Tỷ lệ đúng{' '}
+          Lượt {data.attemptNo ?? 1} · Đúng {data.correctCount}/{data.totalQuestions} câu · Sai{' '}
+          {data.totalQuestions - data.correctCount} câu · Tỷ lệ đúng{' '}
           {data.totalQuestions ? Math.round((1000 * data.correctCount) / data.totalQuestions) / 10 : 0}%
         </p>
         <h3>Kết quả theo chủ đề</h3>
@@ -39,6 +53,13 @@ function Result({ data, token }) {
           ))}
         </div>
       </div>
+      {data.detailsHidden && (
+        <p className="muted">Giảng viên không cho xem chi tiết từng câu của bài kiểm tra này.</p>
+      )}
+      {!data.detailsHidden && data.answersHidden && (
+        <p className="muted">Giảng viên không cho xem đáp án đúng và giải thích của bài kiểm tra này.</p>
+      )}
+      <Notice {...action} />
       {!!data.answers?.length && (
         <>
           <h3>Chi tiết câu trả lời</h3>
@@ -53,6 +74,17 @@ function Result({ data, token }) {
               <p>Bạn chọn: {answer.selectedOptionContent || 'Không có lựa chọn'}</p>
               <p className="correct">Đáp án đúng: {answer.correctOptionContent}</p>
               {answer.explanation && <p className="explanation">Giải thích: {answer.explanation}</p>}
+              {student && !answer.isCorrect && !data.answersHidden && !explanations[answer.questionId] && (
+                <button className="mini" disabled={action.busy} onClick={() => explain(answer.questionId)}>
+                  AI giải thích vì sao sai
+                </button>
+              )}
+              {explanations[answer.questionId] && (
+                <div className="ai-box">
+                  <small>{explanations[answer.questionId].label}</small>
+                  <p className="pre-line">{explanations[answer.questionId].text}</p>
+                </div>
+              )}
             </article>
           ))}
         </>
@@ -73,7 +105,7 @@ export function StudentHistory({ token }) {
           {history.data && <AttemptList attempts={history.data} selected={selected} select={setSelected} />}
         </LoadState>
       </Panel>
-      {selected && <ResultDetail key={selected} token={token} attemptId={selected} />}
+      {selected && <ResultDetail key={selected} token={token} attemptId={selected} student />}
     </>
   );
 }

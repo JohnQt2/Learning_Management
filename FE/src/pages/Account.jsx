@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { api } from '../api.js';
-import { Empty, Field, Notice, Panel, Tag, useAction } from '../shared.jsx';
+import { Empty, Field, Notice, Panel, Tag, useAction, useLoad } from '../shared.jsx';
 import { formatTime, ROLES, validateAccount, validateProfile } from '../utils.js';
 
 export function AccountFields({ value, onChange, registration = true }) {
@@ -58,6 +58,9 @@ export function AccountFields({ value, onChange, registration = true }) {
 
 export function AuthPage({ onSignIn }) {
   const [mode, setMode] = useState('login');
+  // Tài khoản do quản trị viên cấp: ẩn đăng ký khi máy chủ tắt tự đăng ký.
+  const health = useLoad(signal => api('/api/health', { signal }), []);
+  const selfRegistration = health.data?.selfRegistration === true;
   const [credentials, setCredentials] = useState({ username: '', fullName: '', email: '', password: '' });
   const [confirmation, setConfirmation] = useState('');
   const action = useAction();
@@ -85,10 +88,10 @@ export function AuthPage({ onSignIn }) {
     });
   }
   return (
-    <div className="auth-layout">
+    <div className="login-wrapper">
       <Panel
-        title={mode === 'register' ? 'Đăng ký sinh viên' : 'Đăng nhập'}
-        subtitle="Sử dụng tài khoản của bạn để tiếp tục học tập."
+        title={mode === 'register' ? 'Đăng ký sinh viên' : 'Đăng nhập vào LMS-AI'}
+        subtitle="Sử dụng tài khoản do nhà trường cấp để tiếp tục học tập."
       >
         <Notice {...action} />
         <form className="stack" onSubmit={submit}>
@@ -112,28 +115,21 @@ export function AuthPage({ onSignIn }) {
             </button>
           </fieldset>
         </form>
-        <button
-          className="btn outline text-link"
-          disabled={action.busy}
-          onClick={() => {
-            setMode(mode === 'login' ? 'register' : 'login');
-            setCredentials({ username: '', fullName: '', email: '', password: '' });
-            setConfirmation('');
-          }}
-        >
-          {mode === 'login' ? 'Chưa có tài khoản? Đăng ký sinh viên' : 'Đã có tài khoản? Đăng nhập'}
-        </button>
-      </Panel>
-      <Panel title="Một không gian học tập chung" subtitle="Dành cho sinh viên, giảng viên và quản trị viên.">
-        <ul className="feature-list">
-          <li>Theo dõi khóa học và tài liệu của bạn.</li>
-          <li>Làm bài kiểm tra và xem kết quả chi tiết.</li>
-          <li>Ôn tập những chủ đề cần cải thiện.</li>
-          <li>
-            Giảng viên soạn câu hỏi hoặc sinh bản nháp từ nội dung học liệu bằng Gemini khi được cấu hình.
-          </li>
-        </ul>
-        <p className="muted">Tài khoản giảng viên được quản trị viên cấp.</p>
+        {selfRegistration || mode === 'register' ? (
+          <button
+            className="btn outline text-link"
+            disabled={action.busy}
+            onClick={() => {
+              setMode(mode === 'login' ? 'register' : 'login');
+              setCredentials({ username: '', fullName: '', email: '', password: '' });
+              setConfirmation('');
+            }}
+          >
+            {mode === 'login' ? 'Chưa có tài khoản? Đăng ký sinh viên' : 'Đã có tài khoản? Đăng nhập'}
+          </button>
+        ) : (
+          <p className="muted">Chưa có tài khoản? Liên hệ quản trị viên hoặc phòng đào tạo để được cấp.</p>
+        )}
       </Panel>
     </div>
   );
@@ -142,8 +138,6 @@ export function AuthPage({ onSignIn }) {
 export function Profile({ profile, token, signOut, onSaved }) {
   const [info, setInfo] = useState({ fullName: profile.fullName, email: profile.email || '' });
   const profileAction = useAction();
-  const [passwords, setPasswords] = useState({ currentPassword: '', newPassword: '', confirmation: '' });
-  const action = useAction();
   async function saveProfile(event) {
     event.preventDefault();
     await profileAction.run(async () => {
@@ -157,20 +151,6 @@ export function Profile({ profile, token, signOut, onSaved }) {
       setInfo({ fullName: updated.fullName, email: updated.email || '' });
       onSaved();
     }, 'Đã cập nhật hồ sơ.');
-  }
-  async function changePassword(event) {
-    event.preventDefault();
-    await action.run(async () => {
-      if (passwords.newPassword !== passwords.confirmation) throw new Error('Mật khẩu xác nhận không khớp.');
-      if (passwords.newPassword === passwords.currentPassword)
-        throw new Error('Mật khẩu mới cần khác mật khẩu hiện tại.');
-      await api('/api/auth/change-password', {
-        token,
-        method: 'POST',
-        body: { currentPassword: passwords.currentPassword, newPassword: passwords.newPassword },
-      });
-      signOut('Đổi mật khẩu thành công. Vui lòng đăng nhập lại bằng mật khẩu mới.');
-    });
   }
   return (
     <>
@@ -216,31 +196,7 @@ export function Profile({ profile, token, signOut, onSaved }) {
             </fieldset>
           </form>
         </Panel>
-        <Panel title="Đổi mật khẩu" subtitle="Sau khi đổi mật khẩu, các phiên đăng nhập sẽ kết thúc.">
-          <Notice {...action} />
-          <form onSubmit={changePassword}>
-            <fieldset disabled={action.busy} className="stack">
-              {[
-                ['currentPassword', 'Mật khẩu hiện tại'],
-                ['newPassword', 'Mật khẩu mới (8–128 ký tự)'],
-                ['confirmation', 'Xác nhận mật khẩu mới'],
-              ].map(([key, label]) => (
-                <Field key={key} label={label}>
-                  <input
-                    required
-                    type="password"
-                    autoComplete={key === 'currentPassword' ? 'current-password' : 'new-password'}
-                    minLength={key === 'currentPassword' ? 1 : 8}
-                    maxLength={128}
-                    value={passwords[key]}
-                    onChange={event => setPasswords({ ...passwords, [key]: event.target.value })}
-                  />
-                </Field>
-              ))}
-              <button className="btn primary">Đổi mật khẩu</button>
-            </fieldset>
-          </form>
-        </Panel>
+        <ChangePasswordPanel token={token} signOut={signOut} />
       </div>
       {profile.role !== 'Admin' && (
         <Panel title={profile.role === 'Lecturer' ? 'Khóa học đang giảng dạy' : 'Khóa học đã tham gia'}>
@@ -268,5 +224,79 @@ export function Profile({ profile, token, signOut, onSaved }) {
         </Panel>
       )}
     </>
+  );
+}
+
+// Đổi mật khẩu: dùng ở trang Hồ sơ và màn hình bắt buộc đổi mật khẩu sau khi được cấp hoặc đặt lại.
+export function ChangePasswordPanel({
+  token,
+  signOut,
+  title = 'Đổi mật khẩu',
+  subtitle = 'Sau khi đổi mật khẩu, các phiên đăng nhập sẽ kết thúc.',
+  currentLabel = 'Mật khẩu hiện tại',
+}) {
+  const [passwords, setPasswords] = useState({ currentPassword: '', newPassword: '', confirmation: '' });
+  const action = useAction();
+  async function changePassword(event) {
+    event.preventDefault();
+    await action.run(async () => {
+      if (passwords.newPassword !== passwords.confirmation) throw new Error('Mật khẩu xác nhận không khớp.');
+      if (passwords.newPassword === passwords.currentPassword)
+        throw new Error('Mật khẩu mới cần khác mật khẩu hiện tại.');
+      await api('/api/auth/change-password', {
+        token,
+        method: 'POST',
+        body: { currentPassword: passwords.currentPassword, newPassword: passwords.newPassword },
+      });
+      signOut('Đổi mật khẩu thành công. Vui lòng đăng nhập lại bằng mật khẩu mới.');
+    });
+  }
+  return (
+    <Panel title={title} subtitle={subtitle}>
+      <Notice {...action} />
+      <form onSubmit={changePassword}>
+        <fieldset disabled={action.busy} className="stack">
+          {[
+            ['currentPassword', currentLabel],
+            ['newPassword', 'Mật khẩu mới (8–128 ký tự)'],
+            ['confirmation', 'Xác nhận mật khẩu mới'],
+          ].map(([key, label]) => (
+            <Field key={key} label={label}>
+              <input
+                required
+                type="password"
+                autoComplete={key === 'currentPassword' ? 'current-password' : 'new-password'}
+                minLength={key === 'currentPassword' ? 1 : 8}
+                maxLength={128}
+                value={passwords[key]}
+                onChange={event => setPasswords({ ...passwords, [key]: event.target.value })}
+              />
+            </Field>
+          ))}
+          <button className="btn primary">Đổi mật khẩu</button>
+        </fieldset>
+      </form>
+    </Panel>
+  );
+}
+
+// Tài khoản vừa được cấp hoặc đặt lại mật khẩu: phải đổi mật khẩu trước khi dùng hệ thống (máy chủ cũng chặn).
+export function ForcePasswordChange({ profile, token, signOut }) {
+  return (
+    <div className="force-password">
+      <ChangePasswordPanel
+        token={token}
+        signOut={signOut}
+        title={`Chào ${profile.fullName}, hãy đặt mật khẩu của bạn`}
+        subtitle="Mật khẩu hiện tại do quản trị viên cấp. Đặt mật khẩu mới để tiếp tục; sau đó đăng nhập lại bằng mật khẩu mới."
+        currentLabel="Mật khẩu được cấp"
+      />
+      <button
+        className="btn outline"
+        onClick={() => signOut('Bạn đã đăng xuất. Lần đăng nhập sau vẫn cần đổi mật khẩu.')}
+      >
+        Đăng xuất
+      </button>
+    </div>
   );
 }

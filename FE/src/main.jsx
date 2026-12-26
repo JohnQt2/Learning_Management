@@ -1,14 +1,21 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api } from './api.js';
-import { AuthPage, Profile } from './pages/Account.jsx';
-import { AdminPage } from './pages/Admin.jsx';
-import { CourseWorkspace } from './pages/Courses.jsx';
-import { LecturerDashboard, StudentDashboard } from './pages/Dashboard.jsx';
+import { AuthPage, ForcePasswordChange, Profile } from './pages/Account.jsx';
+import { AdminConsole } from './pages/AdminConsole.jsx';
+import { NotificationBell } from './pages/Notifications.jsx';
+import { CourseHome } from './pages/CourseHome.jsx';
+import { DashboardPage, MyCoursesPage, SiteHome } from './pages/Home.jsx';
 import { StudentHistory, Recommendations } from './pages/Results.jsx';
-import { LoadState, Notice, Tag, useAction, useLoad } from './shared.jsx';
+import { LoadState, Notice, useAction, useLoad } from './shared.jsx';
 import { buildRoute, parseRoute, ROLES, routeForRole, sessionExpiry } from './utils.js';
+import { initials } from './ui/pattern.js';
 import './styles.css';
+import '@fontsource/be-vietnam-pro/400.css';
+import '@fontsource/be-vietnam-pro/500.css';
+import '@fontsource/be-vietnam-pro/600.css';
+import '@fontsource/be-vietnam-pro/700.css';
+import './theme.css';
 
 function readSession() {
   try {
@@ -21,6 +28,50 @@ function readSession() {
   } catch {
     return null;
   }
+}
+
+function Brand() {
+  return (
+    <a className="brand" href="#/">
+      <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="1" y="1" width="30" height="30" rx="6" />
+        <path d="M8 24V8l16 16z" />
+        <path d="M12 20v-3.5l3.5 3.5z" />
+      </svg>
+      <span>
+        LMS-AI
+        <small>Học tập &amp; giảng dạy</small>
+      </span>
+    </a>
+  );
+}
+
+const ICONS = {
+  dashboard: 'M4 13h7V4H4zM13 20h7v-9h-7zM13 4v5h7V4zM4 20h7v-5H4z',
+  courses:
+    'M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13z',
+  home: 'M4 6h16M4 12h16M4 18h10',
+  history: 'M12 7v5l3 2M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4',
+  recommendations: 'M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z',
+  admin: 'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z',
+};
+
+function NavIcon({ name }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={ICONS[name]} />
+    </svg>
+  );
 }
 
 function App() {
@@ -53,41 +104,61 @@ function App() {
     };
   }, [session]);
 
+  if (!session)
+    return (
+      <div className="shell">
+        <main className="login-page">
+          <Brand />
+          <Notice message={notice} />
+          <AuthPage onSignIn={signIn} />
+        </main>
+      </div>
+    );
+  return <Authenticated key={session.accessToken} session={session} signOut={signOut} />;
+}
+
+function UserMenu({ profile, role, onNavigate, onLogout, busy }) {
+  const [open, setOpen] = useState(false);
+  const pick = view => () => {
+    setOpen(false);
+    onNavigate(view);
+  };
   return (
-    <div className="shell">
-      <header className="topbar">
-        <div className="brand">
-          <div className="logo">L</div>
-          <div>
-            <strong>
-              LMS<span>AI</span>
-            </strong>
-            <small>HỌC TẬP VÀ KẾT NỐI</small>
+    <div
+      className="dropdown user-menu"
+      onBlur={event => !event.currentTarget.contains(event.relatedTarget) && setOpen(false)}
+    >
+      <button
+        className="user-toggle"
+        aria-expanded={open}
+        aria-label="Menu người dùng"
+        onClick={() => setOpen(!open)}
+      >
+        <span className="avatar" aria-hidden="true">
+          {initials(profile.fullName)}
+        </span>
+        <span className="user-name">
+          {profile.fullName}
+          <small>{ROLES[role]}</small>
+        </span>
+      </button>
+      {open && (
+        <div className="dropdown-menu up" role="menu">
+          <div className="menu-header">
+            <b>{profile.fullName}</b>
+            <small>
+              {profile.username} · {ROLES[role]}
+            </small>
           </div>
+          <button role="menuitem" onClick={pick('profile')}>
+            Hồ sơ
+          </button>
+          <hr />
+          <button role="menuitem" disabled={busy} onClick={onLogout}>
+            Đăng xuất
+          </button>
         </div>
-        <div className="topright">Nền tảng quản lý học tập</div>
-      </header>
-      <main className="container">
-        {!session ? (
-          <>
-            <div className="intro">
-              <div>
-                <div className="eyebrow">LEARNING MANAGEMENT SYSTEM</div>
-                <h1>Chào mừng đến với LMS-AI</h1>
-                <p>Khóa học, học liệu và bài kiểm tra trong cùng một không gian.</p>
-              </div>
-            </div>
-            <Notice message={notice} />
-            <AuthPage onSignIn={signIn} />
-          </>
-        ) : (
-          <Authenticated key={session.accessToken} session={session} signOut={signOut} />
-        )}
-        <footer>
-          <span>LMS-AI · Hệ thống quản lý học tập</span>
-          <span>Gợi ý ôn tập theo kết quả thực tế</span>
-        </footer>
-      </main>
+      )}
     </div>
   );
 }
@@ -95,46 +166,26 @@ function App() {
 function Authenticated({ session, signOut }) {
   const { accessToken: token, role } = session;
   const profile = useLoad(signal => api('/api/auth/me', { token, signal }), [token]);
-  const initialRoute = routeForRole(parseRoute(window.location.hash), role);
-  const [view, setView] = useState(initialRoute.view);
-  const [courseTarget, setCourseTarget] = useState({
-    id: initialRoute.courseId,
-    tab: initialRoute.tab || 'content',
-    version: 0,
-  });
-  const lastHash = useRef('');
-  function writeHash(route) {
-    const hash = buildRoute(route);
-    lastHash.current = hash;
-    if (window.location.hash !== hash) window.location.hash = hash;
-  }
-  function navigate(nextView) {
-    setView(nextView);
-    writeHash({ view: nextView });
-  }
-  function openCourse(id, tab = 'content') {
-    setCourseTarget(previous => ({ id: String(id), tab, version: previous.version + 1 }));
-    setView('courses');
-    writeHash({ view: 'courses', courseId: String(id), tab });
+  const [route, setRoute] = useState(() => routeForRole(parseRoute(window.location.hash), role));
+  function go(next) {
+    const target = routeForRole(next, role);
+    const hash = buildRoute(target);
+    setRoute(target);
+    if (window.location.hash !== hash) window.history.pushState(null, '', hash);
+    window.scrollTo({ top: 0 });
   }
   useEffect(() => {
-    writeHash({ view: initialRoute.view, courseId: initialRoute.courseId, tab: initialRoute.tab });
-    // Nút Back/Forward hoặc dán link: chỉ xử lý khi hash do người dùng đổi, không phải do ứng dụng vừa ghi.
-    function onHashChange() {
-      if (window.location.hash === lastHash.current) return;
-      const route = routeForRole(parseRoute(window.location.hash), role);
-      lastHash.current = buildRoute(route);
-      setView(route.view);
-      if (route.view === 'courses')
-        setCourseTarget(previous => ({
-          id: route.courseId,
-          tab: route.tab || 'content',
-          version: previous.version + 1,
-        }));
-    }
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    window.history.replaceState(null, '', buildRoute(route));
+    // Nút Back/Forward hoặc dán link: đọc lại đường dẫn.
+    const sync = () => setRoute(routeForRole(parseRoute(window.location.hash), role));
+    window.addEventListener('popstate', sync);
+    window.addEventListener('hashchange', sync);
+    return () => {
+      window.removeEventListener('popstate', sync);
+      window.removeEventListener('hashchange', sync);
+    };
   }, [role]);
+  const openCourse = (id, tab = 'content') => go({ view: 'courses', courseId: String(id), tab });
   const action = useAction();
   async function logout() {
     await action.run(async () => {
@@ -148,77 +199,126 @@ function Authenticated({ session, signOut }) {
       }
     });
   }
+  const navItems =
+    role === 'Admin'
+      ? [
+          ['admin', 'Quản trị'],
+          ['home', 'Danh mục khóa học'],
+        ]
+      : [
+          ['dashboard', 'Tổng quan'],
+          ['courses', 'Khóa học'],
+          ['home', 'Danh mục khóa học'],
+          ...(role === 'Student'
+            ? [
+                ['history', 'Lịch sử bài làm'],
+                ['recommendations', 'Gợi ý ôn tập'],
+              ]
+            : []),
+        ];
+  const inCourse = route.view === 'courses' && route.courseId;
+  if (profile.data?.mustChangePassword)
+    return (
+      <div className="shell">
+        <main className="login-page">
+          <Brand />
+          <ForcePasswordChange profile={profile.data} token={token} signOut={signOut} />
+        </main>
+      </div>
+    );
   return (
-    <LoadState resource={profile}>
-      {profile.data && (
-        <>
-          <div className="intro">
-            <div>
-              <div className="eyebrow">KHÔNG GIAN {ROLES[role].toUpperCase()}</div>
-              <h1>Xin chào, {profile.data.fullName || session.displayName}</h1>
-              <p>
-                {profile.data.username} <Tag>{ROLES[role]}</Tag>
-              </p>
-            </div>
-            <button className="btn outline" onClick={logout} disabled={action.busy}>
-              Đăng xuất
-            </button>
-          </div>
-          <Notice {...action} />
-          <nav className="main-nav" aria-label="Điều hướng chính">
-            {(role === 'Admin'
-              ? [['admin', 'Quản lý tài khoản']]
-              : [
-                  ['dashboard', 'Tổng quan'],
-                  ['courses', 'Khóa học'],
-                  ...(role === 'Student'
-                    ? [
-                        ['history', 'Lịch sử bài làm'],
-                        ['recommendations', 'Gợi ý ôn tập'],
-                      ]
-                    : []),
-                ]
-            )
-              .concat([['profile', 'Tài khoản']])
-              .map(([key, label]) => (
-                <button
-                  key={key}
-                  className={`nav-button ${view === key ? 'active' : ''}`}
-                  onClick={() => {
-                    navigate(key);
-                    if (key === 'profile') profile.reload();
-                  }}
-                  aria-current={view === key ? 'page' : undefined}
-                >
-                  {label}
-                </button>
-              ))}
-          </nav>
-          {view === 'profile' && (
-            <Profile profile={profile.data} token={token} signOut={signOut} onSaved={profile.reload} />
-          )}
-          {view === 'admin' && role === 'Admin' && <AdminPage token={token} actorId={session.userId} />}
-          {view === 'dashboard' && role === 'Student' && (
-            <StudentDashboard token={token} onOpenCourse={openCourse} />
-          )}
-          {view === 'dashboard' && role === 'Lecturer' && (
-            <LecturerDashboard token={token} onOpenCourse={openCourse} />
-          )}
-          {view === 'courses' && role !== 'Admin' && (
-            <CourseWorkspace
-              key={courseTarget.version}
-              token={token}
+    <div className="shell app">
+      <aside className="rail" aria-label="Điều hướng chính">
+        <Brand />
+        <nav className="rail-nav">
+          {navItems.map(([key, label]) => (
+            <a
+              key={key}
+              href={buildRoute({ view: key })}
+              className={route.view === key ? 'active' : ''}
+              aria-current={route.view === key ? 'page' : undefined}
+              onClick={event => {
+                event.preventDefault();
+                go({ view: key });
+              }}
+            >
+              <NavIcon name={key} />
+              <span>{label}</span>
+            </a>
+          ))}
+        </nav>
+        <div className="rail-foot">
+          {role !== 'Admin' && <NotificationBell token={token} onOpenCourse={openCourse} />}
+          {profile.data && (
+            <UserMenu
+              profile={profile.data}
               role={role}
-              initialCourseId={courseTarget.id}
-              initialTab={courseTarget.tab}
-              onRouteChange={(courseId, tab) => writeHash({ view: 'courses', courseId, tab })}
+              busy={action.busy}
+              onNavigate={view => {
+                go({ view });
+                if (view === 'profile') profile.reload();
+              }}
+              onLogout={logout}
             />
           )}
-          {view === 'history' && role === 'Student' && <StudentHistory token={token} />}
-          {view === 'recommendations' && role === 'Student' && <Recommendations token={token} />}
-        </>
-      )}
-    </LoadState>
+        </div>
+      </aside>
+      <main className={inCourse ? 'main main-course' : 'main'}>
+        <Notice {...action} />
+        <LoadState resource={profile}>
+          {profile.data && (
+            <>
+              {route.view === 'home' && <SiteHome token={token} role={role} onOpenCourse={openCourse} />}
+              {route.view === 'dashboard' && (
+                <DashboardPage token={token} role={role} profile={profile.data} onOpenCourse={openCourse} />
+              )}
+              {route.view === 'courses' && !route.courseId && (
+                <MyCoursesPage token={token} role={role} profile={profile.data} onOpenCourse={openCourse} />
+              )}
+              {inCourse && (
+                <CourseHome
+                  key={route.courseId}
+                  token={token}
+                  role={role}
+                  courseId={route.courseId}
+                  route={route}
+                  onRoute={(tab, activity) =>
+                    go({ view: 'courses', courseId: route.courseId, tab, activity })
+                  }
+                />
+              )}
+              {route.view === 'profile' && (
+                <div className="page">
+                  <h2 className="page-title">Hồ sơ</h2>
+                  <Profile profile={profile.data} token={token} signOut={signOut} onSaved={profile.reload} />
+                </div>
+              )}
+              {route.view === 'admin' && role === 'Admin' && (
+                <AdminConsole
+                  token={token}
+                  actorId={profile.data.userId}
+                  section={route.tab}
+                  onSection={tab => go({ view: 'admin', tab })}
+                  onOpenCourse={id => openCourse(id)}
+                />
+              )}
+              {route.view === 'history' && role === 'Student' && (
+                <div className="page">
+                  <h2 className="page-title">Lịch sử bài làm</h2>
+                  <StudentHistory token={token} />
+                </div>
+              )}
+              {route.view === 'recommendations' && role === 'Student' && (
+                <div className="page">
+                  <h2 className="page-title">Gợi ý ôn tập</h2>
+                  <Recommendations token={token} />
+                </div>
+              )}
+            </>
+          )}
+        </LoadState>
+      </main>
+    </div>
   );
 }
 

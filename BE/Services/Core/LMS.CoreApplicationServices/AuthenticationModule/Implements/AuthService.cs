@@ -17,9 +17,20 @@ public sealed class AuthService : IAuthService
     {
         if (string.IsNullOrWhiteSpace(request.Username) || request.Username.Length > 80 || string.IsNullOrWhiteSpace(request.Password) || request.Password.Length > 128)
             throw new AppException(400, "Cần nhập tài khoản và mật khẩu");
-        var user = await _db.Users.SingleOrDefaultAsync(u => u.Username == request.Username.Trim().ToLowerInvariant(), ct);
+        var username = request.Username.Trim().ToLowerInvariant();
+        var user = await _db.Users.SingleOrDefaultAsync(u => u.Username == username, ct);
         if (user == null || user.IsLocked || !VerifyPassword(user, request.Password))
+        {
+            // Nhật ký đăng nhập sai: ghi tên đăng nhập đã thử, không ghi mật khẩu.
+            var reason = user == null ? "Không có tài khoản" : user.IsLocked ? "Tài khoản đang khóa" : "Sai mật khẩu";
+            AuditTrail.Add(_db, user?.Id, user is null ? username : AuditTrail.NameOf(user), AuditAction.LoginFailed, "User", user?.Id, reason);
+            await _db.SaveChangesAsync(ct);
             throw new AppException(401, "Tài khoản hoặc mật khẩu không hợp lệ");
+        }
+        user.LastLoginAt = DateTime.UtcNow;
+        AuditTrail.Add(_db, user.Id, AuditTrail.NameOf(user), AuditAction.LoginSuccess, "User", user.Id, user.Role);
+        try { await _db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException) { _db.ChangeTracker.Clear(); }
         return user;
     }
     public async Task<User> RegisterStudentAsync(RegisterRequest request, CancellationToken ct)
@@ -48,13 +59,13 @@ public sealed class AuthService : IAuthService
     {
         var user = await RequireActiveUserAsync(userId, ct);
         var courses = user.Role == Roles.Lecturer
-            ? await _db.Courses.AsNoTracking().Where(c => c.LecturerId == userId).OrderBy(c => c.Title).ThenBy(c => c.Id)
+            ? await _db.Courses.AsNoTracking().Where(c => c.LecturerId == userId && c.DeletedAt == null).OrderBy(c => c.Title).ThenBy(c => c.Id)
                 .Select(c => new ProfileCourseDto(c.Id, c.Code, c.Title, "Teaching", null)).ToListAsync(ct)
             : user.Role == Roles.Student
-                ? await _db.Enrollments.AsNoTracking().Where(e => e.StudentId == userId).OrderBy(e => e.Course.Title).ThenBy(e => e.CourseId)
+                ? await _db.Enrollments.AsNoTracking().Where(e => e.StudentId == userId && e.Course.DeletedAt == null && !e.Course.IsHidden).OrderBy(e => e.Course.Title).ThenBy(e => e.CourseId)
                     .Select(e => new ProfileCourseDto(e.CourseId, e.Course.Code, e.Course.Title, "Enrolled", e.EnrolledAt)).ToListAsync(ct)
                 : [];
-        return new(user.Id, user.Username, user.FullName, user.Role, user.IsLocked, user.Email, user.CreatedAt, courses);
+        return new(user.Id, user.Username, user.FullName, user.Role, user.IsLocked, user.Email, user.CreatedAt, courses, user.MustChangePassword);
     }
 
     public async Task<AccountProfileDto> UpdateProfileAsync(int userId, UpdateProfileRequest request, CancellationToken ct)
@@ -82,6 +93,8 @@ public sealed class AuthService : IAuthService
             throw new AppException(400, "Mật khẩu mới phải khác mật khẩu hiện tại");
         user.PasswordHash = _hasher.HashPassword(user, request.NewPassword);
         user.SecurityVersion++;
+        user.MustChangePassword = false;
+        AuditTrail.Add(_db, user.Id, AuditTrail.NameOf(user), AuditAction.PasswordChanged, "User", user.Id);
         await SaveAccountChangeAsync(ct);
     }
 
@@ -93,6 +106,8 @@ public sealed class AuthService : IAuthService
             .Select(u => new { u.Role, u.IsLocked, u.SecurityVersion }).SingleOrDefaultAsync(ct);
         return account is not null && !account.IsLocked && account.Role == role && account.SecurityVersion == securityVersion;
     }
+    public async Task<bool> MustChangePasswordAsync(int userId, CancellationToken ct)
+        => await _db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.MustChangePassword).SingleOrDefaultAsync(ct);
     public async Task LogoutAsync(int userId, CancellationToken ct)
     {
         var user = await RequireActiveUserAsync(userId, ct);

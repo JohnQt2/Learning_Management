@@ -118,6 +118,8 @@ public sealed class CourseCopyService : ICourseCopyService
             // Điều kiện mở chủ đề theo Quiz trỏ sang Quiz bản sao.
             foreach (var t in topics.Where(t => t.RequiredQuizId is int id && quizMap.ContainsKey(id)))
                 topicMap[t.Id].RequiredQuizId = quizMap[t.RequiredQuizId!.Value].Id;
+            foreach (var q in quizzes.Where(q => q.TopicId is int tid && topicMap.ContainsKey(tid)))
+                quizMap[q.Id].TopicId = topicMap[q.TopicId!.Value].Id;
             await _db.SaveChangesAsync(ct);
             return new(topics.Count, materialMap.Count, resources.Count, questions.Count, quizzes.Count, assignments.Count);
         }

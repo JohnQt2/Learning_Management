@@ -1327,3 +1327,187 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222034432_HuceLmsUiDot6'
+)
+BEGIN
+    ALTER TABLE [Quizzes] ADD [TopicId] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222034432_HuceLmsUiDot6'
+)
+BEGIN
+    ALTER TABLE [Courses] ADD [Category] nvarchar(150) NOT NULL DEFAULT N'';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222034432_HuceLmsUiDot6'
+)
+BEGIN
+    ALTER TABLE [Courses] ADD [Semester] nvarchar(40) NOT NULL DEFAULT N'';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222034432_HuceLmsUiDot6'
+)
+BEGIN
+    CREATE TABLE [CourseAccesses] (
+        [Id] int NOT NULL IDENTITY,
+        [CourseId] int NOT NULL,
+        [UserId] int NOT NULL,
+        [LastAccessAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_CourseAccesses] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222034432_HuceLmsUiDot6'
+)
+BEGIN
+    CREATE INDEX [IX_Quizzes_TopicId] ON [Quizzes] ([TopicId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222034432_HuceLmsUiDot6'
+)
+BEGIN
+    CREATE INDEX [IX_CourseAccesses_CourseId] ON [CourseAccesses] ([CourseId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222034432_HuceLmsUiDot6'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_CourseAccesses_UserId_CourseId] ON [CourseAccesses] ([UserId], [CourseId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222034432_HuceLmsUiDot6'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261222034432_HuceLmsUiDot6', N'10.0.10');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222061828_AdminConsoleDot6'
+)
+BEGIN
+    ALTER TABLE [Users] ADD [LastLoginAt] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222061828_AdminConsoleDot6'
+)
+BEGIN
+    ALTER TABLE [Users] ADD [MustChangePassword] bit NOT NULL DEFAULT CAST(0 AS bit);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222061828_AdminConsoleDot6'
+)
+BEGIN
+    ALTER TABLE [Courses] ADD [DeletedAt] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222061828_AdminConsoleDot6'
+)
+BEGIN
+    ALTER TABLE [Courses] ADD [IsHidden] bit NOT NULL DEFAULT CAST(0 AS bit);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222061828_AdminConsoleDot6'
+)
+BEGIN
+    CREATE TABLE [AuditLogs] (
+        [Id] int NOT NULL IDENTITY,
+        [At] datetime2 NOT NULL,
+        [ActorId] int NULL,
+        [ActorName] nvarchar(100) NOT NULL DEFAULT N'',
+        [Action] nvarchar(60) NOT NULL,
+        [TargetType] nvarchar(40) NOT NULL DEFAULT N'',
+        [TargetId] int NULL,
+        [Detail] nvarchar(500) NOT NULL DEFAULT N'',
+        CONSTRAINT [PK_AuditLogs] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222061828_AdminConsoleDot6'
+)
+BEGIN
+    CREATE TABLE [CourseCategories] (
+        [Id] int NOT NULL IDENTITY,
+        [Name] nvarchar(150) NOT NULL,
+        [Description] nvarchar(500) NOT NULL DEFAULT N'',
+        [SortOrder] int NOT NULL,
+        CONSTRAINT [PK_CourseCategories] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222061828_AdminConsoleDot6'
+)
+BEGIN
+    CREATE INDEX [IX_AuditLogs_Action_At] ON [AuditLogs] ([Action], [At]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222061828_AdminConsoleDot6'
+)
+BEGIN
+    CREATE INDEX [IX_AuditLogs_ActorId] ON [AuditLogs] ([ActorId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222061828_AdminConsoleDot6'
+)
+BEGIN
+    CREATE INDEX [IX_AuditLogs_At] ON [AuditLogs] ([At]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222061828_AdminConsoleDot6'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_CourseCategories_Name] ON [CourseCategories] ([Name]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222061828_AdminConsoleDot6'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261222061828_AdminConsoleDot6', N'10.0.10');
+END;
+
+COMMIT;
+GO
+

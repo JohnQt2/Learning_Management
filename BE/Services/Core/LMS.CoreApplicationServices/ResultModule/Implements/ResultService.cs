@@ -12,6 +12,13 @@ public sealed class ResultService : IResultService
 {
     private readonly LmsDbContext _db;
     public ResultService(LmsDbContext db) => _db = db;
+    /// <summary>Câu nhiều đáp án hiển thị mọi phương án đã chọn, ngăn bởi dấu chấm phẩy.</summary>
+    private static string SelectedText(StudentAnswer a)
+    {
+        if (a.SelectedOptionIds.Length == 0) return a.SelectedOption.Content;
+        var ids = a.SelectedOptionIds.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToHashSet();
+        return string.Join("; ", a.Question.Options.Where(o => ids.Contains(o.Id)).OrderBy(o => o.Id).Select(o => o.Content));
+    }
     public async Task<AttemptResultDto> GetAsync(int attemptId, int userId, string role, CancellationToken ct)
     {
         var attempt = await _db.QuizAttempts.AsNoTracking().Include(a => a.Quiz)
@@ -48,7 +55,7 @@ public sealed class ResultService : IResultService
         var hideDetails = ownsResult && !attempt.Quiz.ReviewShowDetails;
         var hideAnswers = ownsResult && (hideDetails || !attempt.Quiz.ReviewShowAnswers);
         var answers = hideDetails ? new List<AnswerFeedbackDto>() : attempt.StudentAnswers.OrderBy(a => a.QuestionId).Select(a => new AnswerFeedbackDto(a.QuestionId,
-            a.Question.Content, a.SelectedOption.Content, hideAnswers ? "" : a.Question.Options.Single(o => o.IsCorrect).Content,
+            a.Question.Content, SelectedText(a), hideAnswers ? "" : string.Join("; ", a.Question.Options.Where(o => o.IsCorrect).OrderBy(o => o.Id).Select(o => o.Content)),
             a.IsCorrect, hideAnswers ? "" : a.Question.Explanation, a.Question.Topic.Name)).ToList();
         var correct = attempt.StudentAnswers.Count(a => a.IsCorrect);
         // Quiz có giới hạn thời gian cho phép bỏ trống câu (tính sai); câu hỏi không đổi được sau khi phát hành.
@@ -111,7 +118,7 @@ public sealed class ResultService : IResultService
 
     public async Task<StudentDashboardDto> DashboardAsync(int studentId, CancellationToken ct)
     {
-        var courses = await _db.Enrollments.AsNoTracking().Where(e => e.StudentId == studentId)
+        var courses = await _db.Enrollments.AsNoTracking().Where(e => e.StudentId == studentId && e.Course.DeletedAt == null && !e.Course.IsHidden)
             .OrderBy(e => e.CourseId).Select(e => new
             {
                 e.CourseId, e.Course.Code, e.Course.Title,
