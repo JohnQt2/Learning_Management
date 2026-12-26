@@ -333,6 +333,44 @@ Chi tiết nghiệp vụ: FR19, FR27–FR38 trong báo cáo. Tài khoản do Adm
 
 Câu hỏi có `type` = `Single` (4 lựa chọn, 1 đúng), `Multi` (4–6 lựa chọn, ≥ 2 đúng, ≥ 1 sai) hoặc `TrueFalse` (2 lựa chọn). Khi nộp Quiz, câu `Multi` gửi `selectedOptionIds`; chỉ đúng khi chọn trùng khít tập đáp án đúng. `POST /api/ai/questions/generate` nhận thêm `questionType`. Các endpoint AI dùng rate limit `ai` và trả 403 khi tính năng bị tắt ở khóa học.
 
+## Bổ sung đợt 6 (12/2026) – trang khóa học, thành viên, truy cập
+
+Khóa học có thêm `category` (nhóm chuyên môn, tối đa 150 ký tự) và `semester` (học kỳ, tối đa 40 ký tự) trong `POST /api/courses` và `PUT /api/courses/{id}`; khi sửa, bỏ trống trường nào thì giữ nguyên giá trị cũ. `GET /api/courses` và `GET /api/courses/{id}` trả thêm `category`, `semester`, `lecturerName`, `lastAccessAt` (lần người đang đăng nhập mở khóa học, UTC). Quiz có `topicId` (null = mục Chung); `POST /api/quizzes` nhận thêm `topicId`.
+
+| Method | Endpoint | Quyền | Contract |
+|---|---|---|---|
+| POST | `/api/courses/{id}/access` | Member | Ghi lần mở khóa học, tối đa một lần mỗi phút; 204 |
+| GET | `/api/courses/{id}/participants` | Member | `{courseId, fullDetails, participants:[{userId, fullName, role, isMe, username?, email?, enrolledAt?, lastAccessAt?, isLocked?}]}`. Giảng viên chủ khóa/Admin: `fullDetails=true`, đủ trường; sinh viên: chỉ họ tên, vai trò, không thấy tài khoản bị khóa |
+| DELETE | `/api/courses/{id}/topics/{topicId}` | Owner | Xóa chủ đề rỗng, đánh lại thứ tự; 409 khi còn học liệu, câu hỏi, bài tập, Quiz hoặc liên kết |
+| PUT | `/api/quizzes/{id}/topic` | Owner | `{topicId}` (null = Chung); chủ đề phải cùng khóa học |
+
+Sao chép khóa học giữ Quiz trong đúng chủ đề tương ứng của khóa đích.
+
+### Quản trị hệ thống (đợt 6)
+
+| Method | Endpoint | Quyền | Contract |
+|---|---|---|---|
+| GET | `/api/admin/overview` | Admin | Số tài khoản theo vai trò, khóa/đang phải đổi mật khẩu, khóa học đang mở/ẩn/thùng rác, lượt ghi danh, người dùng hoạt động 7 ngày (đăng nhập hoặc vào khóa học), lượt đăng nhập thành công/thất bại theo ngày, 8 thao tác gần nhất |
+| GET | `/api/admin/audit?actor=&action=&from=&to=&page=&pageSize=` | Admin | Nhật ký: `action` là mã (`Login.Failed`) hoặc nhóm (`Login`, `User`, `Course`, `Enrollment`, `Category`, `Password`); `from`/`to` là ngày UTC, `to` tính hết ngày; trả `{total, page, pageSize, items, actions}` |
+| PUT | `/api/admin/users/{id}` | Admin | `{fullName, email?, role}`; vai trò chỉ đổi giữa Student và Lecturer, không tự đổi vai trò của mình; 409 khi giảng viên còn phụ trách khóa học hoặc sinh viên còn ghi danh; đổi vai trò thu hồi phiên cũ |
+| POST | `/api/admin/users/bulk` | Admin | `{userIds:[≤200], action:"lock"\|"unlock"\|"reset-password"}`; bỏ qua tài khoản của chính mình; trả từng dòng `{userId, username, status: Done\|Skipped\|NotFound, message, temporaryPassword?}` |
+| GET | `/api/admin/users/export?search=&role=&isLocked=` | Admin | CSV UTF-8 (có BOM), không có mật khẩu |
+| POST | `/api/admin/users` | Admin | Thêm `mustChangePassword?`: mặc định bắt đổi khi hệ thống sinh mật khẩu tạm, không bắt khi admin tự đặt; đặt lại mật khẩu luôn bắt đổi |
+| GET | `/api/admin/courses?search=&category=&state=active\|visible\|hidden\|deleted\|all` | Admin | Khóa học toàn hệ thống kèm giảng viên, số học viên, `isHidden`, `deletedAt` |
+| POST | `/api/admin/courses` | Admin | `{code, title, lecturerId, description?, category?, semester?, isHidden?}`; người phụ trách phải là giảng viên đang hoạt động |
+| PUT | `/api/admin/courses/{id}` | Admin | `{title, lecturerId, description?, category?, semester?}`; đổi `lecturerId` = chuyển khóa học cho giảng viên khác |
+| PUT | `/api/admin/courses/{id}/visibility` | Admin | `{isHidden}`; khóa ẩn: sinh viên không thấy, không vào và không tự ghi danh được (403) |
+| POST | `/api/admin/courses/{id}/delete` | Admin | `{confirmCode}` phải trùng mã khóa học; xóa mềm vào thùng rác, mọi người khác không thấy (404); 204 |
+| POST | `/api/admin/courses/{id}/restore` | Admin | Khôi phục khóa trong thùng rác, ghi danh và dữ liệu giữ nguyên |
+| GET/POST | `/api/admin/courses/{id}/students`, `/api/admin/courses/{id}/enrollments` | Admin | Xem học viên; ghi danh theo danh sách `{identifiers}` (cùng quy tắc ghi danh của giảng viên) |
+| DELETE | `/api/admin/courses/{id}/enrollments/{studentId}` | Admin | Gỡ ghi danh, giữ bài nộp và điểm cũ |
+| GET | `/api/course-categories` | Đã đăng nhập | Danh mục nhóm chuyên môn `{id, name, description, sortOrder, courseCount}` |
+| POST/PUT/DELETE | `/api/course-categories[/{id}]` | Admin | `{name, description?, sortOrder?}`; đổi tên cập nhật khóa học đang dùng tên cũ; 409 khi xóa nhóm còn khóa học |
+
+- Khi danh mục có ít nhất một nhóm, `category` lúc tạo/sửa khóa học phải nằm trong danh mục (400 nếu không); danh mục trống thì vẫn gõ tự do. Giảng viên vẫn tự tạo khóa học như trước.
+- Đăng nhập (`POST /api/auth/login`) và `GET /api/auth/me` trả `mustChangePassword`. Khi cờ này bật, mọi API khác trả 403 `{error, code:"PasswordChangeRequired"}` cho tới khi gọi `POST /api/auth/change-password`.
+- Nhật ký ghi đăng nhập thành công/thất bại (kể cả tên đăng nhập không tồn tại, không ghi mật khẩu), đổi mật khẩu và mọi thao tác quản trị ở trên.
+
 ## HTTP errors
 
 | Status | Trường hợp |
