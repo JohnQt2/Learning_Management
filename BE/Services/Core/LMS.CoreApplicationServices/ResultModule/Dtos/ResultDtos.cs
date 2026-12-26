@@ -1,6 +1,6 @@
 namespace LMS.CoreApplicationServices.ResultModule.Dtos;
 public record CourseAttemptDto(int AttemptId, int QuizId, string QuizTitle, int StudentId, string StudentName, decimal Score, DateTime SubmittedAt);
-public record AttemptSummaryDto(int Id, int QuizId, string QuizTitle, decimal Score, DateTime SubmittedAt);
+public record AttemptSummaryDto(int Id, int QuizId, string QuizTitle, decimal Score, DateTime SubmittedAt, int AttemptNo = 1);
 public record TopicAccuracyDto(int TopicId, string TopicName, double Accuracy, bool IsWeak);
 public record RecommendationDto(int TopicId, string TopicName, int? MaterialId, string? MaterialTitle,
     double Accuracy = 0, int CourseId = 0, string? DownloadUrl = null, string Source = "RuleBased", string Reason = "");
@@ -8,7 +8,7 @@ public record AnswerFeedbackDto(int QuestionId, string QuestionContent, string S
     string CorrectOptionContent, bool IsCorrect, string Explanation, string TopicName);
 public record AttemptResultDto(int AttemptId, decimal Score, int CorrectCount, int TotalQuestions,
     List<TopicAccuracyDto> TopicAccuracies, List<RecommendationDto> Recommendations, List<AnswerFeedbackDto> Answers,
-    int WrongCount, double Accuracy);
+    int WrongCount, double Accuracy, int AttemptNo = 1, bool? Passed = null, bool DetailsHidden = false, bool AnswersHidden = false);
 public record StudentCourseProgressDto(int CourseId, string Code, string Title, int PublishedQuizCount,
     int CompletedQuizCount, double QuizCompletionPercent, decimal? AverageScore);
 public record StudentWeakTopicDto(int CourseId, string CourseTitle, int TopicId, string TopicName,

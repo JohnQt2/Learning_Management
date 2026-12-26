@@ -1167,3 +1167,137 @@ legend {
   padding: 0.25rem 0.5rem;
   user-select: all;
 }
+
+/* Đợt 4: bài tập, thông báo, liên kết/video, sổ điểm, Timeline, đồng hồ Quiz */
+.item.column {
+  flex-direction: column;
+  align-items: stretch;
+}
+.item-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.item-row > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.file-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.submission-text,
+.pre-line {
+  white-space: pre-line;
+  font-size: 13px;
+  margin: 4px 0;
+}
+.submission-text {
+  background: #f5f7fb;
+  border-radius: 8px;
+  padding: 8px 10px;
+  max-height: 180px;
+  overflow: auto;
+}
+.submit-box {
+  border-top: 1px solid #e8edf6;
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.feedback {
+  background: #eef8f1;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.grade-form {
+  min-width: 220px;
+}
+.error-text {
+  color: #b42318;
+}
+.announcement {
+  border: 1px solid #e8edf6;
+  border-left: 4px solid #2f6fed;
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.announcement header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.announcement small {
+  color: #8896a9;
+  font-size: 11px;
+}
+.video-frame {
+  position: relative;
+  width: 100%;
+  max-width: 720px;
+  aspect-ratio: 16 / 9;
+}
+.video-frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 10px;
+}
+.table-scroll {
+  overflow-x: auto;
+}
+.gradebook {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+}
+.gradebook th,
+.gradebook td {
+  border-bottom: 1px solid #e8edf6;
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+.gradebook th small,
+.gradebook td small {
+  display: block;
+  color: #8896a9;
+  font-size: 11px;
+  font-weight: normal;
+}
+.gradebook td:not(:first-child),
+.gradebook th:not(:first-child) {
+  text-align: center;
+}
+.weight-input {
+  width: 90px;
+}
+.settings-box {
+  border: 1px dashed #d7deea;
+  border-radius: 10px;
+  padding: 12px;
+}
+.countdown {
+  position: sticky;
+  top: 8px;
+  z-index: 2;
+  align-self: flex-start;
+  background: #eef3ff;
+  border-radius: 8px;
+  padding: 6px 12px;
+  margin: 0;
+}
+.countdown.urgent {
+  background: #fdecea;
+  color: #b42318;
+}

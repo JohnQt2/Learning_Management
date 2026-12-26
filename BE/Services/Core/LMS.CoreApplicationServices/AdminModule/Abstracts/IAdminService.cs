@@ -11,4 +11,6 @@ public interface IAdminService
     Task<UserDto> LockAsync(int targetId, int actorId, LockRequest request, CancellationToken ct);
     Task<UserDto> CreateLecturerAsync(CreateLecturerRequest request, CancellationToken ct);
     Task<ResetPasswordResponse> ResetPasswordAsync(int targetId, int actorId, CancellationToken ct);
+    Task<CreatedUserDto> CreateUserAsync(CreateUserRequest request, CancellationToken ct);
+    Task<List<ImportUserRow>> ImportUsersAsync(ImportUsersRequest request, CancellationToken ct);
 }

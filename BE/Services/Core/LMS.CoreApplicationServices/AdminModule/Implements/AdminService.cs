@@ -85,6 +85,62 @@ public sealed class AdminService : IAdminService
         catch (DbUpdateConcurrencyException) { throw new AppException(409, "Tài khoản vừa thay đổi; hãy tải lại danh sách"); }
         return new(user.Id, user.Username, temporaryPassword);
     }
+    private static (string Username, string Name, string? Email, string Role) ValidateNew(CreateUserRequest request)
+    {
+        var username = request.Username?.Trim().ToLowerInvariant() ?? "";
+        var name = request.FullName?.Trim() ?? "";
+        if (username.Length is < 3 or > 40 || !System.Text.RegularExpressions.Regex.IsMatch(username, @"^[a-z0-9_.-]+$"))
+            throw new AppException(400, "Username cần 3–40 ký tự a-z, 0-9, dấu chấm, gạch dưới, gạch ngang");
+        if (name.Length is < 2 or > 100) throw new AppException(400, "Họ tên cần 2–100 ký tự");
+        if (request.Role is not (Roles.Student or Roles.Lecturer)) throw new AppException(400, "Vai trò chỉ nhận Student hoặc Lecturer");
+        if (request.Password is { } p && p.Length is < 8 or > 128) throw new AppException(400, "Mật khẩu cần từ 8-128 ký tự");
+        return (username, name, ProfileValidation.NormalizeEmail(request.Email), request.Role);
+    }
+    public async Task<CreatedUserDto> CreateUserAsync(CreateUserRequest request, CancellationToken ct)
+    {
+        var (username, name, email, role) = ValidateNew(request);
+        if (await _db.Users.AnyAsync(u => u.Username == username, ct)) throw new AppException(409, "Username đã tồn tại");
+        var password = string.IsNullOrEmpty(request.Password) ? TemporaryPassword() : request.Password;
+        var u = new User { Username = username, FullName = name, Role = role, Email = email };
+        u.PasswordHash = _hasher.HashPassword(u, password);
+        _db.Users.Add(u);
+        try { await _db.SaveChangesAsync(ct); }
+        catch (DbUpdateException ex) when (DatabaseErrors.IsUniqueViolation(ex))
+        {
+            _db.Entry(u).State = EntityState.Detached;
+            throw new AppException(409, "Username đã tồn tại");
+        }
+        return new(new(u.Id, u.Username, u.FullName, u.Role, u.IsLocked, u.Email, u.CreatedAt),
+            string.IsNullOrEmpty(request.Password) ? password : null);
+    }
+    public async Task<List<ImportUserRow>> ImportUsersAsync(ImportUsersRequest request, CancellationToken ct)
+    {
+        var rows = request.Users ?? new List<CreateUserRequest>();
+        if (rows.Count is < 1 or > 500) throw new AppException(400, "Mỗi lần nhập từ 1 đến 500 tài khoản");
+        var result = new List<ImportUserRow>();
+        var existing = (await _db.Users.Select(u => u.Username).ToListAsync(ct)).ToHashSet();
+        var created = new List<(int Row, User User, string? Temp)>();
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            try
+            {
+                if (row is null) throw new AppException(400, "Dòng trống");
+                var (username, name, email, role) = ValidateNew(row);
+                if (!existing.Add(username)) { result.Add(new(i + 1, username, "Exists", "Username đã tồn tại")); continue; }
+                var password = string.IsNullOrEmpty(row.Password) ? TemporaryPassword() : row.Password;
+                var u = new User { Username = username, FullName = name, Role = role, Email = email };
+                u.PasswordHash = _hasher.HashPassword(u, password);
+                _db.Users.Add(u);
+                created.Add((i + 1, u, string.IsNullOrEmpty(row.Password) ? password : null));
+            }
+            catch (AppException ex) { result.Add(new(i + 1, row?.Username?.Trim() ?? "", "Invalid", ex.Message)); }
+        }
+        await _db.SaveChangesAsync(ct);
+        result.AddRange(created.Select(c => new ImportUserRow(c.Row, c.User.Username, "Created",
+            c.User.Role == Roles.Lecturer ? "Đã tạo giảng viên" : "Đã tạo sinh viên", c.Temp)));
+        return result.OrderBy(r => r.Row).ToList();
+    }
     private static string TemporaryPassword()
     {
         // 12 ký tự, bỏ các ký tự dễ nhầm (0/O, 1/l/I); luôn có chữ thường, chữ hoa và chữ số.
