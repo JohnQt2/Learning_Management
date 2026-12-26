@@ -6,8 +6,9 @@ namespace LMS.CoreApplicationServices.AIModule.Implements;
 
 public static class QuestionJsonValidator
 {
-    public static List<AiQuestion> Parse(string json, int expectedCount)
+    public static List<AiQuestion> Parse(string json, int expectedCount, string questionType = "Single")
     {
+        var optionCount = questionType == "TrueFalse" ? 2 : 4;
         if (expectedCount is < 1 or > 10 || string.IsNullOrWhiteSpace(json) || json.Length > 256_000)
             throw new AppException(422, "AI trả JSON hoặc số lượng không hợp lệ");
         try
@@ -23,7 +24,7 @@ public static class QuestionJsonValidator
                 // Invalid rows are discarded independently; none can reach the question bank.
                 if (row.ValueKind != JsonValueKind.Object || !HasExactFields(row, "content", "explanation", "options") ||
                     !ReadText(row, "content", 4000, out var content) || !ReadText(row, "explanation", 4000, out var explanation) ||
-                    !row.TryGetProperty("options", out var options) || options.ValueKind != JsonValueKind.Array || options.GetArrayLength() != 4)
+                    !row.TryGetProperty("options", out var options) || options.ValueKind != JsonValueKind.Array || options.GetArrayLength() != optionCount)
                     continue;
                 var parsed = new List<AiOption>();
                 foreach (var option in options.EnumerateArray())
@@ -31,8 +32,10 @@ public static class QuestionJsonValidator
                         ReadText(option, "content", 2000, out var optionText) && option.TryGetProperty("isCorrect", out var correct) &&
                         correct.ValueKind is JsonValueKind.True or JsonValueKind.False)
                         parsed.Add(new AiOption { Content = optionText, IsCorrect = correct.GetBoolean() });
-                if (parsed.Count != 4 || parsed.Count(o => o.IsCorrect) != 1 ||
-                    parsed.Select(o => o.Content).Distinct(StringComparer.OrdinalIgnoreCase).Count() != 4 || !seen.Add(content))
+                var correctCount = parsed.Count(o => o.IsCorrect);
+                var correctOk = questionType == "Multi" ? correctCount is >= 2 and < 4 : correctCount == 1;
+                if (parsed.Count != optionCount || !correctOk ||
+                    parsed.Select(o => o.Content).Distinct(StringComparer.OrdinalIgnoreCase).Count() != optionCount || !seen.Add(content))
                     continue;
                 result.Add(new AiQuestion { Content = content, Explanation = explanation, Options = parsed });
             }
