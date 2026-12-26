@@ -9,11 +9,8 @@ public interface IAdminService
     Task<object> ListAsync(int page, int pageSize, string? search, string? role, bool? isLocked, CancellationToken ct);
     Task<UserDto> GetAsync(int userId, CancellationToken ct);
     Task<UserDto> LockAsync(int targetId, int actorId, LockRequest request, CancellationToken ct);
-    Task<UserDto> CreateLecturerAsync(CreateLecturerRequest request, CancellationToken ct, int? actorId = null);
+    Task<UserDto> CreateLecturerAsync(CreateLecturerRequest request, CancellationToken ct);
     Task<ResetPasswordResponse> ResetPasswordAsync(int targetId, int actorId, CancellationToken ct);
-    Task<CreatedUserDto> CreateUserAsync(CreateUserRequest request, CancellationToken ct, int? actorId = null);
-    Task<List<ImportUserRow>> ImportUsersAsync(ImportUsersRequest request, CancellationToken ct, int? actorId = null);
-    Task<UserDto> UpdateUserAsync(int targetId, int actorId, UpdateUserRequest request, CancellationToken ct);
-    Task<List<BulkUserRow>> BulkAsync(int actorId, BulkUserRequest request, CancellationToken ct);
-    Task<string> ExportCsvAsync(string? search, string? role, bool? isLocked, CancellationToken ct);
+    Task<CreatedUserDto> CreateUserAsync(CreateUserRequest request, CancellationToken ct);
+    Task<List<ImportUserRow>> ImportUsersAsync(ImportUsersRequest request, CancellationToken ct);
 }

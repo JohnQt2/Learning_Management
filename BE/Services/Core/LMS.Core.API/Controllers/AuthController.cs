@@ -73,7 +73,6 @@ public sealed class AuthController : ControllerBase
         var token = new JwtSecurityToken(_tokens.Issuer, _tokens.Audience, claims,
             expires: expiresAt,
             signingCredentials: new SigningCredentials(_tokens.Key, SecurityAlgorithms.HmacSha256));
-        return new LoginResponse(new JwtSecurityTokenHandler().WriteToken(token), user.Id, user.Role, user.FullName, expiresAt,
-            user.MustChangePassword);
+        return new LoginResponse(new JwtSecurityTokenHandler().WriteToken(token), user.Id, user.Role, user.FullName, expiresAt);
     }
 }

@@ -6,49 +6,16 @@ using Microsoft.EntityFrameworkCore;
 namespace LMS.Core.Infrastructure.Persistence;
 
 /// <summary>Khóa học mẫu DEMO-MOODLE để kiểm thử nhanh các chức năng theo Moodle (chỉ chạy khi Demo:Seed=true, môi trường Development).
-/// Chỉ tạo một lần; với khóa mẫu đã có chỉ điền các trường mới còn trống.</summary>
+/// Chỉ tạo một lần; không sửa dữ liệu đã có.</summary>
 public static class DemoCourseSeeder
 {
     public const string Code = "DEMO-MOODLE";
-    public const string DemoCategory = "Nhóm chuyên môn Khoa học máy tính";
-    public const string DemoSemester = "HK1 2026-2027";
-
-    public static readonly string[] DefaultCategories =
-    {
-        DemoCategory, "Nhóm chuyên môn Kỹ thuật phần mềm", "Nhóm chuyên môn Hệ thống thông tin",
-        "Nhóm chuyên môn Mạng máy tính", "Nhóm chuyên môn Toán – Tin ứng dụng"
-    };
-
-    /// <summary>Lần đầu (danh mục trống): tạo danh mục nhóm chuyên môn mẫu và gom các nhóm đang được khóa học dùng.</summary>
-    public static async Task SeedCategoriesAsync(LmsDbContext db, CancellationToken ct = default)
-    {
-        if (await db.CourseCategories.AnyAsync(ct)) return;
-        var used = await db.Courses.Where(c => c.Category != "").Select(c => c.Category).Distinct().ToListAsync(ct);
-        var order = 0;
-        foreach (var name in DefaultCategories.Concat(used.OrderBy(x => x)).Distinct())
-            db.CourseCategories.Add(new CourseCategory { Name = name, SortOrder = ++order });
-        await db.SaveChangesAsync(ct);
-    }
 
     public static async Task SeedAsync(LmsDbContext db, string password, CancellationToken ct = default)
     {
-        await SeedCategoriesAsync(db, ct);
         var lecturer = await db.Users.SingleOrDefaultAsync(u => u.Username == "lecturer" && u.Role == Roles.Lecturer, ct);
         var student = await db.Users.SingleOrDefaultAsync(u => u.Username == "student" && u.Role == Roles.Student, ct);
-        if (lecturer is null || student is null) return;
-        var existing = await db.Courses.SingleOrDefaultAsync(c => c.Code == Code, ct);
-        if (existing is not null)
-        {
-            // Khóa mẫu tạo từ bản trước: bổ sung nhóm chuyên môn, học kỳ và gắn Quiz vào chủ đề đầu tiên (chỉ khi còn trống).
-            if (existing.Category == "" && existing.Semester == "")
-            {
-                existing.Category = DemoCategory; existing.Semester = DemoSemester;
-                var first = await db.Topics.Where(t => t.CourseId == existing.Id).OrderBy(t => t.SortOrder).Select(t => (int?)t.Id).FirstOrDefaultAsync(ct);
-                foreach (var q in await db.Quizzes.Where(q => q.CourseId == existing.Id && q.TopicId == null).ToListAsync(ct)) q.TopicId = first;
-                await db.SaveChangesAsync(ct);
-            }
-            return;
-        }
+        if (lecturer is null || student is null || await db.Courses.AnyAsync(c => c.Code == Code, ct)) return;
         var student2 = await db.Users.SingleOrDefaultAsync(u => u.Username == "student2", ct);
         if (student2 is null && password.Length >= 8)
         {
@@ -60,7 +27,6 @@ public static class DemoCourseSeeder
         var course = new Course
         {
             Code = Code, Title = "Lập trình Web – khóa demo chức năng Moodle", LecturerId = lecturer.Id,
-            Category = DemoCategory, Semester = DemoSemester,
             Description = "Khóa mẫu có sẵn thông báo, liên kết, bài tập, Quiz nhiều loại câu, diễn đàn để kiểm thử.",
             JoinCode = "DEMO" + Random.Shared.Next(100000, 999999)
         };
@@ -115,7 +81,6 @@ public static class DemoCourseSeeder
         var quiz2 = new Quiz { CourseId = course.Id, Title = "Kiểm tra 10 phút (có giờ, trộn câu)", Status = QuizStatus.Published, PublishedAt = now,
             TimeLimitMinutes = 10, MaxAttempts = 1, ShuffleQuestions = true, ShuffleOptions = true, ReviewShowAnswers = false, CloseAt = now.AddDays(14),
             QuizQuestions = questions.Take(3).Select(q => new QuizQuestion { QuestionId = q.Id }).ToList() };
-        quiz1.TopicId = t1.Id; quiz2.TopicId = t1.Id;
         db.Quizzes.AddRange(quiz1, quiz2);
         await db.SaveChangesAsync(ct);
         t2.RequiredQuizId = quiz1.Id;

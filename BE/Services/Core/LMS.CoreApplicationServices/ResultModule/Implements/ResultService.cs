@@ -118,7 +118,7 @@ public sealed class ResultService : IResultService
 
     public async Task<StudentDashboardDto> DashboardAsync(int studentId, CancellationToken ct)
     {
-        var courses = await _db.Enrollments.AsNoTracking().Where(e => e.StudentId == studentId && e.Course.DeletedAt == null && !e.Course.IsHidden)
+        var courses = await _db.Enrollments.AsNoTracking().Where(e => e.StudentId == studentId)
             .OrderBy(e => e.CourseId).Select(e => new
             {
                 e.CourseId, e.Course.Code, e.Course.Title,

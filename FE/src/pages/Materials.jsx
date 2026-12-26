@@ -486,7 +486,7 @@ function MaterialPreview({ token, material, mode, onClose }) {
   );
 }
 
-export function AiGeneration({ token, materials, onChange, materialId, onSelectMaterial }) {
+function AiGeneration({ token, materials, onChange, materialId, onSelectMaterial }) {
   const status = useLoad(signal => api('/api/ai/questions/status', { token, signal }), [token]);
   const [count, setCount] = useState(3),
     [difficulty, setDifficulty] = useState('Medium'),

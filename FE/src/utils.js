@@ -12,15 +12,6 @@ export function formatTime(value) {
   const timestamp = apiTimestamp(value);
   return Number.isFinite(timestamp) ? new Date(timestamp).toLocaleString('vi-VN') : '—';
 }
-// Ngày giờ kiểu Moodle: "Thứ Ba, 29 tháng 12 2026, 23:59".
-const WEEKDAYS = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
-export function moodleDate(value) {
-  const timestamp = apiTimestamp(value);
-  if (!Number.isFinite(timestamp)) return '—';
-  const d = new Date(timestamp);
-  const pad = number => String(number).padStart(2, '0');
-  return `${WEEKDAYS[d.getDay()]}, ${d.getDate()} tháng ${d.getMonth() + 1} ${d.getFullYear()}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
 export const emptyQuestion = () => ({
   type: 'Single',
   content: '',
@@ -156,7 +147,7 @@ export const QUESTION_STATUS = { Draft: 'Draft', Approved: 'Approved', Rejected:
 
 // Đường dẫn theo trang bằng hash, ví dụ #/courses/12/quizzes. Không cần thêm thư viện router;
 // làm mới trang (F5) hoặc gửi link vẫn mở đúng màn hình.
-export const VIEWS = ['home', 'dashboard', 'courses', 'history', 'recommendations', 'profile', 'admin'];
+export const VIEWS = ['dashboard', 'courses', 'history', 'recommendations', 'profile', 'admin'];
 export const COURSE_TABS = [
   'content',
   'announcements',
@@ -168,36 +159,23 @@ export const COURSE_TABS = [
   'students',
   'statistics',
   'settings',
-  'participants',
-  'activity',
 ];
-// Trang quản trị: #/admin/<mục>, VD #/admin/courses.
-export const ADMIN_TABS = ['overview', 'users', 'courses', 'categories', 'audit', 'ai'];
 export const ROLE_VIEWS = {
-  Admin: ['admin', 'home', 'courses', 'profile'],
-  Lecturer: ['dashboard', 'home', 'courses', 'profile'],
-  Student: ['dashboard', 'home', 'courses', 'history', 'recommendations', 'profile'],
+  Admin: ['admin', 'profile'],
+  Lecturer: ['dashboard', 'courses', 'profile'],
+  Student: ['dashboard', 'courses', 'history', 'recommendations', 'profile'],
 };
 export function parseRoute(hash = '') {
   const parts = String(hash).replace(/^#\/?/, '').split('/').filter(Boolean);
   const view = VIEWS.includes(parts[0]) ? parts[0] : '';
-  if (view === 'admin') return { view, courseId: '', tab: ADMIN_TABS.includes(parts[1]) ? parts[1] : '' };
   if (view !== 'courses') return { view, courseId: '', tab: '' };
   const courseId = /^\d{1,9}$/.test(parts[1] || '') ? parts[1] : '';
   const tab = courseId && COURSE_TABS.includes(parts[2]) ? parts[2] : '';
-  if (tab === 'activity') {
-    // Trang của một hoạt động: #/courses/12/activity/quiz-5
-    const activity = /^[a-z]+(-[a-z]+)?(-\d{1,9})?$/.test(parts[3] || '') ? parts[3] : '';
-    return activity ? { view, courseId, tab, activity } : { view, courseId, tab: '' };
-  }
   return { view, courseId, tab };
 }
-export function buildRoute({ view, courseId = '', tab = '', activity = '' }) {
+export function buildRoute({ view, courseId = '', tab = '' }) {
   if (!VIEWS.includes(view)) return '#/';
-  if (view === 'admin') return ADMIN_TABS.includes(tab) && tab !== 'overview' ? `#/admin/${tab}` : '#/admin';
   if (view !== 'courses' || !courseId) return `#/${view}`;
-  if (tab === 'activity')
-    return activity ? `#/courses/${courseId}/activity/${activity}` : `#/courses/${courseId}`;
   return `#/courses/${courseId}${tab && tab !== 'content' ? `/${tab}` : ''}`;
 }
 export function routeForRole(route, role) {
@@ -263,57 +241,4 @@ export function parseUserRows(text) {
       role: /^(lecturer|giảng viên|gv)$/i.test(role) ? 'Lecturer' : 'Student',
       password: password || null,
     }));
-}
-
-// ---------- Trang quản trị
-export const AUDIT_LABELS = {
-  'Login.Success': 'Đăng nhập thành công',
-  'Login.Failed': 'Đăng nhập thất bại',
-  'Password.Changed': 'Đổi mật khẩu',
-  'User.Create': 'Tạo tài khoản',
-  'User.Import': 'Nhập danh sách tài khoản',
-  'User.Update': 'Sửa tài khoản',
-  'User.Lock': 'Khóa tài khoản',
-  'User.Unlock': 'Mở khóa tài khoản',
-  'User.ResetPassword': 'Đặt lại mật khẩu',
-  'Course.Create': 'Tạo khóa học',
-  'Course.Update': 'Sửa khóa học',
-  'Course.AssignLecturer': 'Đổi giảng viên phụ trách',
-  'Course.Hide': 'Ẩn khóa học',
-  'Course.Show': 'Hiện khóa học',
-  'Course.Delete': 'Xóa khóa học',
-  'Course.Restore': 'Khôi phục khóa học',
-  'Enrollment.Add': 'Ghi danh',
-  'Enrollment.Remove': 'Gỡ ghi danh',
-  'Category.Create': 'Tạo nhóm chuyên môn',
-  'Category.Update': 'Sửa nhóm chuyên môn',
-  'Category.Delete': 'Xóa nhóm chuyên môn',
-};
-export const AUDIT_GROUPS = [
-  ['Login', 'Đăng nhập'],
-  ['Password', 'Mật khẩu'],
-  ['User', 'Tài khoản'],
-  ['Course', 'Khóa học'],
-  ['Enrollment', 'Ghi danh'],
-  ['Category', 'Nhóm chuyên môn'],
-];
-
-// Gom kết quả thao tác hàng loạt thành một câu cho thông báo.
-export function bulkSummary(rows) {
-  const done = rows.filter(row => row.status === 'Done').length;
-  const skipped = rows.length - done;
-  return skipped ? `Đã xử lý ${done} tài khoản, bỏ qua ${skipped}.` : `Đã xử lý ${done} tài khoản.`;
-}
-
-export function csvLine(values) {
-  return values.map(value => `"${String(value ?? '').replace(/"/g, '""')}"`).join(',');
-}
-
-export function auditQuery({ actor, action, from, to }, page, pageSize = 50) {
-  const q = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
-  if (actor.trim()) q.set('actor', actor.trim());
-  if (action) q.set('action', action);
-  if (from) q.set('from', from);
-  if (to) q.set('to', to);
-  return q;
 }

@@ -1,7 +1,7 @@
 import React from 'react';
 import { api } from '../api.js';
 import { Empty, LoadState, Panel, Tag, useLoad } from '../shared.jsx';
-import { formatTime, moodleDate } from '../utils.js';
+import { formatTime } from '../utils.js';
 import { AnnouncementItem } from './Announcements.jsx';
 
 const KIND = {
@@ -12,50 +12,8 @@ const KIND = {
 };
 
 // Timeline giống Dashboard của Moodle: việc sắp đến hạn trong 30 ngày tới và thông báo mới.
-export function Timeline({ token, onOpenCourse, compact = false }) {
+export function Timeline({ token, onOpenCourse }) {
   const timeline = useLoad(signal => api('/api/me/timeline', { token, signal }), [token]);
-  if (compact)
-    return (
-      <section className="block">
-        <div className="block-head">
-          <h3>Sắp đến hạn</h3>
-        </div>
-        <LoadState resource={timeline}>
-          {timeline.data &&
-            (timeline.data.items.length ? (
-              <ul className="timeline-list">
-                {timeline.data.items.map(item => (
-                  <li key={`${item.kind}-${item.refId}`}>
-                    <span
-                      className={`activity-icon mini ${item.kind.startsWith('Quiz') ? 'assessment' : 'assessment'}`}
-                      aria-hidden="true"
-                    >
-                      {item.kind.startsWith('Quiz') ? '✓' : '✎'}
-                    </span>
-                    <div>
-                      <a
-                        href={`#/courses/${item.courseId}`}
-                        onClick={event => {
-                          event.preventDefault();
-                          onOpenCourse?.(item.courseId);
-                        }}
-                      >
-                        {item.title}
-                      </a>
-                      <small className="muted">
-                        {item.courseCode}, {moodleDate(item.when)}
-                      </small>
-                    </div>
-                    <Tag ok={item.done ? true : item.overdue ? false : undefined}>{item.label}</Tag>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="muted">Không có hoạt động nào sắp đến hạn trong 30 ngày tới.</p>
-            ))}
-        </LoadState>
-      </section>
-    );
   return (
     <LoadState resource={timeline}>
       {timeline.data && (

@@ -42,16 +42,15 @@ const formFrom = assignment => ({
   maxGrade: assignment.maxGrade,
 });
 
-export function deadlineText(assignment) {
+function deadlineText(assignment) {
   const parts = [`Hạn nộp: ${formatTime(assignment.dueAt)}`];
   if (assignment.cutoffAt) parts.push(`khóa nộp: ${formatTime(assignment.cutoffAt)}`);
   if (assignment.allowFrom) parts.push(`mở nộp: ${formatTime(assignment.allowFrom)}`);
   return parts.join(' · ');
 }
 
-export function AssignmentForm({ courseId, token, topics, initial, onSaved, onCancel, defaultTopicId = '' }) {
-  const fresh = () => ({ ...emptyForm(), topicId: defaultTopicId ? String(defaultTopicId) : '' });
-  const [form, setForm] = useState(initial ? formFrom(initial) : fresh);
+function AssignmentForm({ courseId, token, topics, initial, onSaved, onCancel }) {
+  const [form, setForm] = useState(initial ? formFrom(initial) : emptyForm());
   const action = useAction();
   const set = patch => setForm(previous => ({ ...previous, ...patch }));
   async function submit(event) {
@@ -78,7 +77,7 @@ export function AssignmentForm({ courseId, token, topics, initial, onSaved, onCa
         const saved = initial
           ? await api(`/api/assignments/${initial.id}`, { token, method: 'PUT', body })
           : await api('/api/assignments', { token, method: 'POST', body });
-        if (!initial) setForm(fresh());
+        if (!initial) setForm(emptyForm());
         onSaved(saved);
       },
       initial ? 'Đã lưu bài tập.' : 'Đã giao bài tập cho lớp.'
@@ -282,7 +281,7 @@ export function LecturerAssignments({ courseId, token, topics }) {
   );
 }
 
-export function GradingTable({ token, assignment, onChange, close }) {
+function GradingTable({ token, assignment, onChange, close }) {
   const rows = useLoad(
     signal => api(`/api/assignments/${assignment.id}/submissions`, { token, signal }),
     [assignment.id, token]
@@ -503,7 +502,7 @@ export function StudentAssignments({ courseId, token }) {
   );
 }
 
-export function SubmitBox({ assignment, token, onChange, hideDescription = false }) {
+function SubmitBox({ assignment, token, onChange }) {
   const mine = assignment.mySubmission;
   const [text, setText] = useState(mine?.text || '');
   const [files, setFiles] = useState([]);
@@ -537,7 +536,7 @@ export function SubmitBox({ assignment, token, onChange, hideDescription = false
   }
   return (
     <div className="submit-box">
-      {!hideDescription && assignment.description && <p className="pre-line">{assignment.description}</p>}
+      {assignment.description && <p className="pre-line">{assignment.description}</p>}
       <Notice {...action} />
       {mine && (
         <div className="stack">

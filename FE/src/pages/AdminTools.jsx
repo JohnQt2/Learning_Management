@@ -6,8 +6,6 @@ import { AI_FEATURES, parseUserRows } from '../utils.js';
 // Tài khoản do quản trị viên cấp: tạo từng người hoặc nhập danh sách; mật khẩu tạm chỉ hiện một lần.
 export function AdminAccounts({ token, onChange }) {
   const [form, setForm] = useState({ username: '', fullName: '', email: '', role: 'Student', password: '' });
-  // Bắt đổi mật khẩu ở lần đăng nhập sau: luôn bật khi hệ thống sinh mật khẩu tạm; với mật khẩu tự đặt thì tùy chọn.
-  const [mustChange, setMustChange] = useState(true);
   const [created, setCreated] = useState(null);
   const [text, setText] = useState('');
   const [rows, setRows] = useState(null);
@@ -18,12 +16,7 @@ export function AdminAccounts({ token, onChange }) {
       const data = await api('/api/admin/users', {
         token,
         method: 'POST',
-        body: {
-          ...form,
-          email: form.email || null,
-          password: form.password || null,
-          mustChangePassword: form.password ? mustChange : true,
-        },
+        body: { ...form, email: form.email || null, password: form.password || null },
       });
       setCreated(data);
       setForm({ username: '', fullName: '', email: '', role: form.role, password: '' });
@@ -35,13 +28,7 @@ export function AdminAccounts({ token, onChange }) {
     await action.run(async () => {
       const users = parseUserRows(text);
       if (!users.length) throw new Error('Chưa có dòng nào hợp lệ.');
-      setRows(
-        await api('/api/admin/users/import', {
-          token,
-          method: 'POST',
-          body: { users: users.map(u => ({ ...u, mustChangePassword: u.password ? mustChange : true })) },
-        })
-      );
+      setRows(await api('/api/admin/users/import', { token, method: 'POST', body: { users } }));
       onChange?.();
     });
   }
@@ -111,16 +98,6 @@ export function AdminAccounts({ token, onChange }) {
                 onChange={e => setForm({ ...form, password: e.target.value })}
               />
             </Field>
-            <label className="check-line">
-              <input
-                type="checkbox"
-                checked={mustChange || !form.password}
-                disabled={!form.password}
-                onChange={e => setMustChange(e.target.checked)}
-              />
-              Bắt đổi mật khẩu ở lần đăng nhập đầu
-              {!form.password && <small className="muted"> (luôn bật với mật khẩu tạm)</small>}
-            </label>
             <button className="btn primary">Tạo tài khoản</button>
           </fieldset>
         </form>
@@ -154,10 +131,6 @@ export function AdminAccounts({ token, onChange }) {
                 'sv001, Nguyễn Văn A, sv001@huce.edu.vn, Student\ngv01, Trần Văn B, gv01@huce.edu.vn, Lecturer'
               }
             />
-            <label className="check-line">
-              <input type="checkbox" checked={mustChange} onChange={e => setMustChange(e.target.checked)} />
-              Dòng có mật khẩu tự đặt cũng phải đổi ở lần đăng nhập đầu (dòng để trống mật khẩu luôn phải đổi)
-            </label>
             <button className="btn primary">Nhập danh sách</button>
           </fieldset>
         </form>
