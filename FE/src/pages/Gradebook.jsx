@@ -16,7 +16,7 @@ function MyGrades({ columns, row }) {
           <tr>
             <th>Mục</th>
             <th>Trọng số</th>
-            <th>Điểm (thang 10)</th>
+            <th>Điểm</th>
           </tr>
         </thead>
         <tbody>

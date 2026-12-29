@@ -2206,6 +2206,13 @@ button.stat:hover {
   top: 58px;
   z-index: 15;
 }
+.table-scroll .my-grades th:not(:first-child),
+.table-scroll .my-grades td:not(:first-child) {
+  min-width: 56px;
+}
+.table-scroll .my-grades td:first-child {
+  min-width: 0;
+}
 .my-grades tfoot th,
 .my-grades tfoot td {
   border-bottom: 0;
