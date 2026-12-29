@@ -96,7 +96,7 @@ public sealed class MaterialService : IMaterialService
         if (role != Roles.Student) return;
         var locked = await TopicAccess.LockedForStudentAsync(_db, courseId, userId, DateTime.UtcNow, ct);
         if (locked.TryGetValue(topicId, out var reason))
-            throw new AppException(403, reason == TopicAccess.Hidden ? "Chủ đề đang ẩn" : $"Chủ đề chưa mở: {reason}");
+            throw new AppException(403, TopicAccess.Message(reason));
     }
     public async Task<(Stream Stream, string Name, string ContentType)> DownloadAsync(int materialId, int userId, string role, CancellationToken ct)
     {

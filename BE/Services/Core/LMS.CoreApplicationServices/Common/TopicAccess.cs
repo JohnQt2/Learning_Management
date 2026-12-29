@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace LMS.CoreApplicationServices.Common;
 
 /// <summary>Giới hạn truy cập chủ đề cho sinh viên (FR19, FR31): chủ đề ẩn, chưa mở, đã đóng hoặc chưa đạt điểm Quiz yêu cầu.
-/// Học liệu, liên kết và bài tập thuộc chủ đề bị khóa không hiện và không tải được.</summary>
+/// Học liệu, liên kết, bài tập và Quiz thuộc chủ đề bị khóa không hiện và không mở được.</summary>
 public static class TopicAccess
 {
     /// <summary>Trả về TopicId → lý do bị khóa. Chủ đề ẩn có lý do "Hidden" để nơi gọi bỏ hẳn khỏi danh sách.</summary>
@@ -27,19 +27,35 @@ public static class TopicAccess
         {
             if (t.IsHidden) { result[t.Id] = Hidden; continue; }
             var from = AsUtc(t.AvailableFrom); var until = AsUtc(t.AvailableUntil);
-            if (from is DateTime f && now < f) { result[t.Id] = $"Mở từ {Vn(f)}"; continue; }
-            if (until is DateTime u && now > u) { result[t.Id] = $"Đã đóng lúc {Vn(u)}"; continue; }
+            if (from is DateTime f && now < f) { result[t.Id] = $"Mở từ {VietnamTime.Format(f)}"; continue; }
+            if (until is DateTime u && now > u) { result[t.Id] = $"Đã đóng lúc {VietnamTime.Format(u)}"; continue; }
             if (t.RequiredQuizId is int quizId)
             {
                 var need = t.RequiredScore ?? 0;
                 if (!best.TryGetValue(quizId, out var score) || score < need)
-                    result[t.Id] = $"Cần đạt {need:0.##} điểm Quiz \"{quizTitles.GetValueOrDefault(quizId, $"#{quizId}")}\"";
+                    result[t.Id] = $"{ScoreRule} {need:0.##} điểm Quiz \"{quizTitles.GetValueOrDefault(quizId, $"#{quizId}")}\"";
             }
         }
         return result;
     }
     public const string Hidden = "Hidden";
+    private const string ScoreRule = "Cần đạt";
+
+    /// <summary>QuizId → lý do sinh viên chưa làm được vì chủ đề chứa Quiz bị khóa.
+    /// Quiz là điều kiện mở của chính chủ đề đó vẫn làm được, nếu không chủ đề sẽ không bao giờ mở.</summary>
+    public static async Task<Dictionary<int, string>> LockedQuizzesForStudentAsync(LmsDbContext db, int courseId, int studentId, DateTime now, CancellationToken ct)
+    {
+        var topics = await LockedForStudentAsync(db, courseId, studentId, now, ct);
+        if (topics.Count == 0) return new();
+        var topicIds = topics.Keys.ToList();
+        var required = await db.Topics.AsNoTracking().Where(t => topicIds.Contains(t.Id) && t.RequiredQuizId != null)
+            .ToDictionaryAsync(t => t.Id, t => t.RequiredQuizId!.Value, ct);
+        var quizzes = await db.Quizzes.AsNoTracking().Where(q => q.CourseId == courseId && q.TopicId != null && topicIds.Contains(q.TopicId.Value))
+            .Select(q => new { q.Id, TopicId = q.TopicId!.Value }).ToListAsync(ct);
+        return quizzes.Where(q => !(topics[q.TopicId].StartsWith(ScoreRule, StringComparison.Ordinal) && required.GetValueOrDefault(q.TopicId) == q.Id))
+            .ToDictionary(q => q.Id, q => topics[q.TopicId]);
+    }
+    /// <summary>Thông báo lỗi khi sinh viên mở một mục thuộc chủ đề bị khóa.</summary>
+    public static string Message(string reason) => reason == Hidden ? "Chủ đề đang ẩn" : $"Chủ đề chưa mở: {reason}";
     private static DateTime? AsUtc(DateTime? value) => value is null ? null : DateTime.SpecifyKind(value.Value, DateTimeKind.Utc);
-    /// <summary>Lý do hiển thị cho sinh viên theo giờ Việt Nam (UTC+7).</summary>
-    private static string Vn(DateTime utc) => utc.AddHours(7).ToString("HH:mm dd/MM/yyyy");
 }

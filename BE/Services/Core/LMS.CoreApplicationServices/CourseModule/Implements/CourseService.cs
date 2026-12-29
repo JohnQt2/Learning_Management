@@ -201,6 +201,8 @@ public sealed class CourseService : ICourseService
         {
             if (!await _db.Quizzes.AnyAsync(q => q.Id == quizId && q.CourseId == courseId, ct))
                 throw new AppException(400, "Quiz điều kiện phải thuộc cùng khóa học");
+            if (await _db.Quizzes.AnyAsync(q => q.Id == quizId && q.TopicId == topicId, ct))
+                throw new AppException(400, "Quiz điều kiện đang nằm trong chính chủ đề này; chọn Quiz của chủ đề khác hoặc chuyển Quiz ra ngoài");
             if (request.RequiredScore is not decimal score || score < 0 || score > LearningRules.MaxScore)
                 throw new AppException(400, "Điểm Quiz yêu cầu từ 0 đến 10");
         }
