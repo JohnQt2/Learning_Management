@@ -2156,9 +2156,14 @@ button.stat:hover {
   align-items: center;
   margin: 0;
 }
+.itemlist > .item {
+  min-width: 0;
+  max-width: 100%;
+}
 .item .inline-select {
   display: flex;
-  max-width: 420px;
+  width: min(420px, 100%);
+  max-width: none;
   min-width: 0;
   white-space: nowrap;
 }
@@ -2219,7 +2224,17 @@ button.stat:hover {
   .item .actions {
     justify-content: flex-start;
   }
+  .item > .badge {
+    align-self: flex-start;
+    margin-left: 0;
+  }
   .login-wrapper .panel {
     padding: 22px 18px;
+  }
+}
+/* Hàng xếp dọc không được xuống "cột" mới, nếu không nội dung rộng hơn khung trên điện thoại. */
+@media (max-width: 480px) {
+  .item {
+    flex-wrap: nowrap;
   }
 }
