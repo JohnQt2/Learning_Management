@@ -70,3 +70,10 @@ test('forced password change and admin course view are wired in', () => {
   assert.match(course, /role !== 'Admin'\) api\(`\/api\/courses\/\$\{courseId\}\/access`/);
   assert.match(course, /AdminActivitySummary/);
 });
+
+test('CSV không để nội dung người dùng nhập chạy như công thức Excel', () => {
+  assert.equal(
+    csvLine(['=1+1', '+84', '-5', '@SUM(A1)', 'Nguyễn "An"', null]),
+    `"'=1+1","'+84","'-5","'@SUM(A1)","Nguyễn ""An""",""`
+  );
+});

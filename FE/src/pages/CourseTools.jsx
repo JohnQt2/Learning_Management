@@ -311,9 +311,7 @@ export function AiSettings({ courseId, token }) {
         {settings.data && (
           <div className="stack">
             {!settings.data.aiConfigured && (
-              <p className="muted">
-                Máy chủ chưa cấu hình AI (Ai__Mode=Disabled): bật ở đây sẽ chưa có tác dụng.
-              </p>
+              <p className="muted">Máy chủ chưa bật AI nên các lựa chọn dưới đây chưa có tác dụng.</p>
             )}
             {Object.entries(AI_FEATURES).map(([key, label]) => (
               <label className="checkboxline" key={key}>
@@ -342,7 +340,7 @@ export function CopyCourse({ courseId, token }) {
     if (!target) return;
     if (
       !window.confirm(
-        'Sao chép chủ đề, học liệu, liên kết, câu hỏi, Quiz (về Draft) và bài tập sang khóa đã chọn?'
+        'Sao chép chủ đề, học liệu, liên kết, câu hỏi, bài kiểm tra (về bản nháp) và bài tập sang khóa đã chọn? Bài tập giữ hạn nộp cũ, hãy đặt lại hạn cho lớp mới.'
       )
     )
       return;

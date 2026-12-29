@@ -58,7 +58,7 @@ export function CourseAnnouncements({ courseId, token, role }) {
       title="Thông báo"
       subtitle={
         role === 'Lecturer'
-          ? 'Giống Announcements của Moodle: chỉ giảng viên đăng, sinh viên xem trên trang khóa học và Dashboard.'
+          ? 'Chỉ giảng viên đăng; sinh viên xem trên trang khóa học và trang Tổng quan.'
           : 'Thông báo từ giảng viên của khóa học.'
       }
     >

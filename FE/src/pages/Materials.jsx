@@ -530,7 +530,7 @@ export function AiGeneration({ token, materials, onChange, materialId, onSelectM
         onChange();
         return data;
       },
-      data => `Đã lưu ${data.length} câu hỏi Draft từ Gemini. Mở Ngân hàng câu hỏi để kiểm tra, sửa và duyệt.`
+      data => `Đã lưu ${data.length} câu hỏi nháp từ Gemini. Mở Ngân hàng câu hỏi để kiểm tra, sửa và duyệt.`
     );
   }
   return (

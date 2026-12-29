@@ -9,7 +9,7 @@ export function ResultDetail({ token, attemptId, student = false }) {
     [token, attemptId]
   );
   return (
-    <Panel title={`Kết quả bài làm #${attemptId}`}>
+    <Panel title="Kết quả bài làm">
       <LoadState resource={result}>
         {result.data && <Result data={result.data} token={token} attemptId={attemptId} student={student} />}
       </LoadState>
@@ -72,7 +72,9 @@ function Result({ data, token, attemptId, student }) {
                 <Tag ok={answer.isCorrect}>{answer.isCorrect ? 'Đúng' : 'Sai'}</Tag>
               </div>
               <p>Bạn chọn: {answer.selectedOptionContent || 'Không có lựa chọn'}</p>
-              <p className="correct">Đáp án đúng: {answer.correctOptionContent}</p>
+              {answer.correctOptionContent && (
+                <p className="correct">Đáp án đúng: {answer.correctOptionContent}</p>
+              )}
               {answer.explanation && <p className="explanation">Giải thích: {answer.explanation}</p>}
               {student && !answer.isCorrect && !data.answersHidden && !explanations[answer.questionId] && (
                 <button className="mini" disabled={action.busy} onClick={() => explain(answer.questionId)}>
@@ -156,20 +158,27 @@ export function Recommendations({ token }) {
     signal => api('/api/students/me/recommendations', { token, signal }),
     [token]
   );
+  const courses = useLoad(signal => api('/api/courses', { token, signal }), [token]);
   return (
     <Panel
       title="Gợi ý ôn tập"
       subtitle="Gợi ý theo quy tắc nghiệp vụ: tổng hợp câu trả lời theo chủ đề. Tỷ lệ đúng dưới 60% cần cải thiện; học liệu được chọn từ khóa học bạn đã tham gia."
     >
       <LoadState resource={recommendations}>
-        {recommendations.data && <RecommendationList items={recommendations.data} token={token} />}
+        {recommendations.data && (
+          <RecommendationList items={recommendations.data} token={token} courses={courses.data} />
+        )}
       </LoadState>
     </Panel>
   );
 }
 
-export function RecommendationList({ items, token }) {
+export function RecommendationList({ items, token, courses }) {
   const action = useAction();
+  const courseName = id => {
+    const course = courses?.find(item => item.id === id);
+    return course ? `${course.code} – ${course.title}` : '';
+  };
   const groups = Object.values(
     items.reduce((result, item) => {
       const key = `${item.courseId || ''}-${item.topicId}`;
@@ -193,7 +202,7 @@ export function RecommendationList({ items, token }) {
               <Tag>{group.source === 'RuleBased' || !group.source ? 'Gợi ý theo quy tắc' : group.source}</Tag>
             </p>
             {group.reason && <p className="muted">{group.reason}</p>}
-            {group.courseId && <p className="muted">Khóa học #{group.courseId}</p>}
+            {courseName(group.courseId) && <p className="muted">Khóa học: {courseName(group.courseId)}</p>}
             {group.materials.length ? (
               <div className="itemlist section-gap">
                 {group.materials.map(material => (

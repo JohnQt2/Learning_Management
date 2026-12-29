@@ -248,7 +248,7 @@ function Authenticated({ session, signOut }) {
           ))}
         </nav>
         <div className="rail-foot">
-          {role !== 'Admin' && <NotificationBell token={token} onOpenCourse={openCourse} />}
+          {role !== 'Admin' && profile.data && <NotificationBell token={token} onOpenCourse={openCourse} />}
           {profile.data && (
             <UserMenu
               profile={profile.data}

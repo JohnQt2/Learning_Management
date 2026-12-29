@@ -417,7 +417,7 @@ function Users({ token, actorId }) {
                     <th>Vai trò</th>
                     <th>Trạng thái</th>
                     <th>Đăng nhập gần nhất</th>
-                    <th />
+                    <th aria-label="Thao tác" />
                   </tr>
                 </thead>
                 <tbody>
@@ -1396,7 +1396,7 @@ function AuditLog({ token }) {
         {data && (
           <>
             <div className="page-head">
-              <p className="found">{data.total} dòng nhật ký (ngày theo giờ UTC)</p>
+              <p className="found">{data.total} dòng nhật ký (lọc theo ngày Việt Nam)</p>
               <button className="btn outline" disabled={!data.items.length} onClick={exportCsv}>
                 Xuất CSV trang này
               </button>
