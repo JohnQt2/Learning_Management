@@ -1,6 +1,6 @@
-﻿# Chạy local và chuẩn bị triển khai
+# Chạy local và chuẩn bị triển khai
 
-Hướng dẫn cho bản mã ngày 29/10/2026. Kết quả kiểm tra, trạng thái áp dụng migration vào DB local và vị trí backup thực tế được ghi tại [VERIFICATION](docs/VERIFICATION.md). Hướng dẫn này không tuyên bố đã deploy production.
+Hướng dẫn cho bản mã ngày 29/12/2026. Kết quả kiểm tra, trạng thái áp dụng migration vào DB local và vị trí backup thực tế được ghi tại [VERIFICATION](docs/VERIFICATION.md). Hướng dẫn này không tuyên bố đã deploy production.
 
 ## Local Windows
 
@@ -47,7 +47,7 @@ Nếu cấu hình path khác, thay hai đường dẫn đầu bằng DB/Uploads 
 
 ## Kiểm tra bản sao rồi áp dụng migrations
 
-Có 6 migration riêng cho mỗi provider. Thay đổi mới thêm profile metadata, material metadata, nguồn/chunk AI và Quiz revision; không thêm bảng nghiệp vụ ngoài 13 bảng hiện có.
+Có 10 migration riêng cho mỗi provider, tạo 29 bảng. Danh sách thay đổi ở [DATABASE](docs/DATABASE.md).
 
 Kiểm tra bản sao DB hiện tại, file nguồn không bị thay đổi:
 

@@ -1,6 +1,6 @@
-﻿# API LMS-AI
+# API LMS-AI
 
-Đối chiếu Controllers/DTO/Services ngày 29/10/2026. Base URL local: `http://localhost:5088`; Swagger Development: `/swagger`. Các ID/JSON dưới đây minh họa contract, không phải dữ liệu seed hoặc kết quả live.
+Đối chiếu Controllers/DTO/Services ngày 29/12/2026. Base URL local: `http://localhost:5088`; Swagger Development: `/swagger`. Các ID/JSON dưới đây minh họa contract, không phải dữ liệu seed hoặc kết quả live.
 
 ## Quy ước
 
@@ -18,7 +18,7 @@ Phần lớn danh sách trả mảng; Admin users trả envelope phân trang. Kh
 |---|---|---|---|
 | GET | `/api/health` | Public | 200: `{status,provider,version,aiEnabled,aiMode}`; mode chỉ có giá trị trong Development |
 | GET | `/api/health/ready` | Public | 200 `{status:"ready"}`; 503 body rỗng nếu DB lỗi/pending migrations |
-| POST | `/api/auth/register` | Public | 201: `{username,fullName,password,email?}` → LoginResponse |
+| POST | `/api/auth/register` | Public, mặc định tắt (403); bật bằng `Auth__AllowSelfRegistration=true` | 201: `{username,fullName,password,email?}` → LoginResponse |
 | POST | `/api/auth/login` | Public | 200: `{username,password}` → LoginResponse |
 | GET | `/api/auth/me` | Login | 200: AccountProfileDto |
 | PUT | `/api/auth/me` | Login | 200: `{fullName,email}` → AccountProfileDto |
@@ -185,7 +185,7 @@ Submit phải có đúng một câu trả lời cho mỗi câu và option đúng
 {"attemptId":60,"score":0,"correctCount":0,"totalQuestions":1}
 ```
 
-Mỗi Student chỉ một Attempt/Quiz; nộp lặp hoặc cạnh tranh trả 409 cho request còn lại. Attempt, StudentAnswers và recommendations lưu cùng transaction. Status/concurrency và Quiz revision ngăn stale Draft edit/publish đổi nội dung đã phát hành; revision nội bộ không thuộc request/response.
+Số lượt làm theo `maxAttempts` của Quiz (mặc định 1); hết lượt, nộp lặp hoặc cạnh tranh trả 409 cho request còn lại. Quiz thuộc chủ đề ẩn hoặc đang khóa trả 403 cho sinh viên. Attempt, StudentAnswers và recommendations lưu cùng transaction. Status/concurrency và Quiz revision ngăn stale Draft edit/publish đổi nội dung đã phát hành; revision nội bộ không thuộc request/response.
 
 ## Kết quả, dashboard và thống kê
 
@@ -303,7 +303,7 @@ Quiz: `GET /api/quizzes/{id}` trả thêm `info` (số lượt đã làm, giờ 
 
 ## Bổ sung đợt 5 (12/2026) – hoàn thiện theo Moodle
 
-Chi tiết nghiệp vụ: FR19, FR27–FR38 trong báo cáo. Tài khoản do Admin cấp: khi `Auth__AllowSelfRegistration=false`, `POST /api/auth/register` trả 403 và `/api/health` có `selfRegistration:false`.
+Chi tiết nghiệp vụ: FR19, FR27–FR38 trong báo cáo. Tài khoản do Admin cấp: mặc định `POST /api/auth/register` trả 403 (mở bằng `Auth__AllowSelfRegistration=true`) và `/api/health` có `selfRegistration:false`.
 
 | Method | Endpoint | Quyền | Contract |
 |---|---|---|---|
@@ -370,6 +370,14 @@ Sao chép khóa học giữ Quiz trong đúng chủ đề tương ứng của kh
 - Khi danh mục có ít nhất một nhóm, `category` lúc tạo/sửa khóa học phải nằm trong danh mục (400 nếu không); danh mục trống thì vẫn gõ tự do. Giảng viên vẫn tự tạo khóa học như trước.
 - Đăng nhập (`POST /api/auth/login`) và `GET /api/auth/me` trả `mustChangePassword`. Khi cờ này bật, mọi API khác trả 403 `{error, code:"PasswordChangeRequired"}` cho tới khi gọi `POST /api/auth/change-password`.
 - Nhật ký ghi đăng nhập thành công/thất bại (kể cả tên đăng nhập không tồn tại, không ghi mật khẩu), đổi mật khẩu và mọi thao tác quản trị ở trên.
+
+## Bổ sung đợt 7 (29/12/2026) – rà soát
+
+- Quiz và bài tập thuộc chủ đề ẩn hoặc đang khóa: không có trong danh sách, lịch và thông báo của sinh viên; mở trực tiếp trả 403. Lượt đang làm khi chủ đề đóng vẫn nộp được.
+- `PUT /api/courses/{id}/topics/{topicId}/settings` và `PUT /api/quizzes/{id}/topic` trả 400 nếu Quiz điều kiện nằm trong chính chủ đề mà nó mở khóa.
+- Email không trùng giữa các tài khoản (409, không phân biệt hoa thường); dòng trùng email khi nhập danh sách trả `Exists`.
+- `GET /api/admin/audit`: `from`, `to` là ngày Việt Nam. Thống kê đăng nhập 7 ngày cũng theo ngày Việt Nam.
+- Trọng số mặc định của sổ điểm luôn cộng đúng 100%, cột cuối nhận phần lẻ.
 
 ## HTTP errors
 

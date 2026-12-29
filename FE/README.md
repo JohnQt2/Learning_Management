@@ -1,6 +1,6 @@
-﻿# Frontend LMS-AI
+# Frontend LMS-AI
 
-Cập nhật ngày 29/10/2026. React 19 và Vite, sử dụng API ASP.NET Core thật. Frontend không chèn tài khoản, mật khẩu hoặc số liệu học tập mẫu.
+Cập nhật ngày 29/12/2026. React 19 và Vite, sử dụng API ASP.NET Core thật. Frontend không chèn tài khoản, mật khẩu hoặc số liệu học tập mẫu.
 
 ## Chạy trên Windows
 
@@ -27,7 +27,7 @@ URL trỏ tới gốc Backend, không thêm `/api`. Khởi động lại Vite sa
 
 ## Chức năng theo vai trò
 
-- **Sinh viên:** đăng ký/đăng nhập → Tổng quan với khóa học đã tham gia, tiến độ Quiz, điểm trung bình, bài làm gần đây, chủ đề cần ôn và học liệu gợi ý. Mở Khóa học để tham gia bằng JoinCode, xem/tải học liệu và làm Quiz Published. Chọn đủ đáp án trước khi nộp; điểm được Backend tính. Lịch sử và kết quả đã nộp được lưu trong database.
+- **Sinh viên:** đăng nhập bằng tài khoản do quản trị viên cấp → Tổng quan với khóa học đã tham gia, tiến độ Quiz, điểm trung bình, bài làm gần đây, chủ đề cần ôn và học liệu gợi ý. Mở Khóa học để tham gia bằng JoinCode, xem/tải học liệu và làm Quiz Published. Chọn đủ đáp án trước khi nộp; điểm được Backend tính. Lịch sử và kết quả đã nộp được lưu trong database.
 - **Giảng viên:** Tổng quan liệt kê khóa học mình quản lý và lượt tham gia. Tạo/sửa khóa học, chia sẻ JoinCode, quản lý chủ đề/học liệu, sinh câu hỏi Gemini hoặc soạn thủ công, sửa Draft, duyệt Approved, tạo Quiz Draft rồi phát hành. Tab Sinh viên & kết quả hiển thị email, ngày tham gia, trạng thái tài khoản, tiến độ Quiz và bài nộp. Tab Thống kê hiển thị số sinh viên, Quiz đã công bố, số bài nộp, điểm trung bình, kết quả từng Quiz/từng sinh viên và chủ đề có tỷ lệ đúng dưới 60%.
 - **Admin:** tạo Lecturer, tìm tài khoản theo tên/username/email, lọc vai trò/trạng thái trước khi phân trang, xem chi tiết và khóa/mở khóa. Giao diện không cho tự tạo Admin.
 - **Tất cả vai trò:** xem hồ sơ với email, ngày tạo, trạng thái và khóa học liên quan; chỉ cập nhật họ tên/email, không tự đổi vai trò hoặc trạng thái khóa. Dữ liệu cũ chưa có ngày tạo hiển thị chưa có dữ liệu. Có đổi mật khẩu và đăng xuất theo chính sách thu hồi JWT của Backend.
@@ -59,11 +59,7 @@ npm test
 npm run build
 ```
 
-Ngày 29/10/2026: `npm test` **23/23 đạt**, gồm chạy với `TZ=Asia/Bangkok`; `npm run build` **đạt, 39 modules**. Các test Node kiểm tra HTTP client, bearer token, validation, multipart, cancellation/401, phiên đăng nhập, payload Quiz, lỗi/Retry-After, năm định dạng upload, bộ lọc câu hỏi, điểm 0 so với chưa có bài nộp, timestamp UTC và tên tải về gốc. Đây là kiểm thử client tự động và build.
-
-**Browser UI, visual QA, responsive thực tế và E2E UI: UNVERIFIED.** Browser runtime không có browser khả dụng sau khi kiểm tra kết nối; CSS responsive đã được rà mã nguồn, chưa thay thế nghiệm thu trên desktop/mobile. Checklist thủ công: [`../docs/KIEM_THU_COBAN.md`](../docs/KIEM_THU_COBAN.md).
-
-Gemini thật đã có một kiểm tra Backend với TXT tổng hợp: HTTP 200, model hiệu lực `gemini-3.5-flash-lite`, lưu 3 Draft, khoảng 4,11 giây và một lượt gửi provider. Bằng chứng: [`result.json`](../artifacts/verification/gemini-live-20261029T054651Z/result.json). Kết quả này không chứng minh luồng trình duyệt, tài liệu thực của đơn vị hoặc live cả năm định dạng đã nghiệm thu. Mock/offline và live được ghi riêng trong [`../PROJECT_AUDIT.md`](../PROJECT_AUDIT.md). SQL Server runtime cũng cần bằng chứng riêng; Docker daemon hiện chưa kết nối được.
+Ngày 29/12/2026: 40/40 kiểm thử đạt, `npm run format:check` và `npm run build` đạt. Đã đi hết các trang bằng Chromium với API thật ở cỡ 1366×820 và 390×844. Chi tiết: [`../docs/VERIFICATION.md`](../docs/VERIFICATION.md).
 
 ## Build để triển khai
 
@@ -84,7 +80,7 @@ Timestamp ISO từ Backend không có hậu tố múi giờ được hiểu là 
 - `src/api.js`: HTTP, lỗi, upload, preview và tải học liệu có JWT/tên gốc.
 - `src/shared.jsx`: component, loading/error state và thao tác chống gửi lặp.
 - `src/utils.js`: validation, bộ lọc, thời gian UTC và payload nộp Quiz.
-- `src/pages/`: Account, Admin, Dashboard, Courses, Materials, Questions, Quizzes, Results.
+- `src/pages/`: mỗi tệp một nhóm màn hình (trang khóa học, bài kiểm tra, bài tập, sổ điểm, diễn đàn, quản trị…).
 - `tests/client.test.js`: test Node; không gọi Gemini thật hoặc database đang dùng.
 
 Hướng dẫn Backend, tài khoản ban đầu, migrations, backup và cấu hình production: [`../README.md`](../README.md), [`../DEPLOYMENT.md`](../DEPLOYMENT.md).
