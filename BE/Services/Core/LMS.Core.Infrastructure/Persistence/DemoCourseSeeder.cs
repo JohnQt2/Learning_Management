@@ -59,7 +59,7 @@ public static class DemoCourseSeeder
         var now = DateTime.UtcNow;
         var course = new Course
         {
-            Code = Code, Title = "Lập trình Web – khóa demo chức năng Moodle", LecturerId = lecturer.Id,
+            Code = Code, Title = "Lập trình Web – khóa học mẫu", LecturerId = lecturer.Id,
             Category = DemoCategory, Semester = DemoSemester,
             Description = "Khóa mẫu có sẵn thông báo, liên kết, bài tập, Quiz nhiều loại câu, diễn đàn để kiểm thử.",
             JoinCode = "DEMO" + Random.Shared.Next(100000, 999999)
