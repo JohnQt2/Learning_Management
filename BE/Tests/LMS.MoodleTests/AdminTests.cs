@@ -203,7 +203,7 @@ static class AdminTests
         Check(log.Items.All(a => a.Action.StartsWith("Course.")) && log.Items.Any(a => a.Action == AuditAction.CourseDelete), "Lọc nhật ký theo nhóm thao tác");
         Check((await reports.AuditAsync(null, AuditAction.LoginFailed, null, null, 1, 50, default)).Total == 2, "Lọc nhật ký theo một thao tác");
         Check((await reports.AuditAsync("gv_hai", null, null, null, 1, 50, default)).Total >= 2, "Lọc nhật ký theo người");
-        var today = DateTime.UtcNow.Date;
+        var today = VietnamTime.FromUtc(DateTime.UtcNow).Date; // bộ lọc nhật ký tính theo ngày Việt Nam
         Check((await reports.AuditAsync(null, null, today.AddDays(1), today.AddDays(2), 1, 50, default)).Total == 0, "Lọc nhật ký theo khoảng thời gian");
         await Reject(() => reports.AuditAsync(null, null, today, today.AddDays(-1), 1, 50, default), 400, "Khoảng thời gian ngược bị từ chối");
         Check(log.Actions.Contains(AuditAction.LoginSuccess), "Trả danh sách loại thao tác để lọc");

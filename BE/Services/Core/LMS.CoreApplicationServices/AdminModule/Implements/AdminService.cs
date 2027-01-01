@@ -72,6 +72,7 @@ public sealed class AdminService : IAdminService
         if (await _db.Users.AnyAsync(u => u.Username == username, ct))
             throw new AppException(409, "Username đã tồn tại");
         var email = ProfileValidation.NormalizeEmail(request.Email);
+        await ProfileValidation.RequireEmailFreeAsync(_db, email, null, ct);
         var u = new User { Username = username, FullName = name, Role = Roles.Lecturer, Email = email };
         u.PasswordHash = _hasher.HashPassword(u, request.Password);
         _db.Users.Add(u);
@@ -114,6 +115,7 @@ public sealed class AdminService : IAdminService
     {
         var (username, name, email, role) = ValidateNew(request);
         if (await _db.Users.AnyAsync(u => u.Username == username, ct)) throw new AppException(409, "Username đã tồn tại");
+        await ProfileValidation.RequireEmailFreeAsync(_db, email, null, ct);
         var generated = string.IsNullOrEmpty(request.Password);
         var password = generated ? TemporaryPassword() : request.Password!;
         var u = new User { Username = username, FullName = name, Role = role, Email = email,
@@ -135,6 +137,7 @@ public sealed class AdminService : IAdminService
         if (rows.Count is < 1 or > 500) throw new AppException(400, "Mỗi lần nhập từ 1 đến 500 tài khoản");
         var result = new List<ImportUserRow>();
         var existing = (await _db.Users.Select(u => u.Username).ToListAsync(ct)).ToHashSet();
+        var emails = (await _db.Users.Where(u => u.Email != null).Select(u => u.Email!).ToListAsync(ct)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var created = new List<(int Row, User User, string? Temp)>();
         for (var i = 0; i < rows.Count; i++)
         {
@@ -143,7 +146,9 @@ public sealed class AdminService : IAdminService
             {
                 if (row is null) throw new AppException(400, "Dòng trống");
                 var (username, name, email, role) = ValidateNew(row);
-                if (!existing.Add(username)) { result.Add(new(i + 1, username, "Exists", "Username đã tồn tại")); continue; }
+                if (existing.Contains(username)) { result.Add(new(i + 1, username, "Exists", "Username đã tồn tại")); continue; }
+                if (email is not null && !emails.Add(email)) { result.Add(new(i + 1, username, "Exists", "Email đã được tài khoản khác sử dụng")); continue; }
+                existing.Add(username);
                 var generated = string.IsNullOrEmpty(row.Password);
                 var password = generated ? TemporaryPassword() : row.Password!;
                 var u = new User { Username = username, FullName = name, Role = role, Email = email,
@@ -168,6 +173,8 @@ public sealed class AdminService : IAdminService
         var name = request.FullName?.Trim() ?? "";
         if (name.Length is < 2 or > 100) throw new AppException(400, "Họ tên cần 2–100 ký tự");
         var email = ProfileValidation.NormalizeEmail(request.Email);
+        if (!string.Equals(user.Email, email, StringComparison.OrdinalIgnoreCase))
+            await ProfileValidation.RequireEmailFreeAsync(_db, email, targetId, ct);
         var role = request.Role?.Trim() ?? user.Role;
         var changes = new List<string>();
         if (user.FullName != name) changes.Add($"họ tên: {user.FullName} → {name}");
@@ -243,10 +250,9 @@ public sealed class AdminService : IAdminService
     {
         var all = await Filter(search, role, isLocked).OrderBy(u => u.Id).Take(10000)
             .Select(u => new UserDto(u.Id, u.Username, u.FullName, u.Role, u.IsLocked, u.Email, u.CreatedAt, u.MustChangePassword, u.LastLoginAt)).ToListAsync(ct);
-        static string Esc(string? v) => "\"" + (v ?? "").Replace("\"", "\"\"") + "\"";
         static string Time(DateTime? v) => v is null ? "" : DateTime.SpecifyKind(v.Value, DateTimeKind.Utc).ToString("yyyy-MM-dd HH:mm 'UTC'");
         var lines = new List<string> { "Id,Username,FullName,Email,Role,Locked,MustChangePassword,CreatedAt,LastLoginAt" };
-        lines.AddRange(all.Select(u => string.Join(",", u.Id.ToString(), Esc(u.Username), Esc(u.FullName), Esc(u.Email), u.Role,
+        lines.AddRange(all.Select(u => string.Join(",", u.Id.ToString(), CsvCell.Quote(u.Username), CsvCell.Quote(u.FullName), CsvCell.Quote(u.Email), u.Role,
             u.IsLocked ? "yes" : "no", u.MustChangePassword ? "yes" : "no", Time(u.CreatedAt), Time(u.LastLoginAt))));
         return "\uFEFF" + string.Join("\r\n", lines) + "\r\n";
     }

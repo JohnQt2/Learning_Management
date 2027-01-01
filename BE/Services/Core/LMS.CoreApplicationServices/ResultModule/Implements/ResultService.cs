@@ -39,6 +39,11 @@ public sealed class ResultService : IResultService
                 r.Material.TopicId == r.TopicId && r.Material.Topic.CourseId == attempt.Quiz.CourseId)
                 .Select(r => new { r.TopicId, r.MaterialId, r.Material.Title }).Distinct().OrderBy(r => r.MaterialId).ToListAsync(ct)
             : [];
+        if (ownsResult && rows.Count > 0)
+        {
+            var locked = await TopicAccess.LockedForStudentAsync(_db, attempt.Quiz.CourseId, userId, DateTime.UtcNow, ct);
+            rows = rows.Where(r => !locked.ContainsKey(r.TopicId)).ToList();
+        }
         var recommendations = new List<RecommendationDto>();
         foreach (var topic in accuracies.Where(t => t.IsWeak))
         {
@@ -90,6 +95,11 @@ public sealed class ResultService : IResultService
         var materials = await _db.LearningMaterials.AsNoTracking().Where(m => !m.IsDeleted && topicIds.Contains(m.TopicId) &&
                 m.Topic.CourseId == m.CourseId && _db.Enrollments.Any(e => e.StudentId == studentId && e.CourseId == m.CourseId))
             .OrderBy(m => m.Id).Select(m => new { m.Id, m.TopicId, m.CourseId, m.Title }).ToListAsync(ct);
+        // Không gợi ý học liệu mà sinh viên chưa tải được vì chủ đề ẩn hoặc đang khóa.
+        var lockedTopics = new HashSet<int>();
+        foreach (var courseId in weak.Select(t => t.CourseId).Distinct())
+            lockedTopics.UnionWith((await TopicAccess.LockedForStudentAsync(_db, courseId, studentId, DateTime.UtcNow, ct)).Keys);
+        materials = materials.Where(m => !lockedTopics.Contains(m.TopicId)).ToList();
         var result = new List<RecommendationDto>();
         foreach (var topic in weak)
         {
@@ -122,20 +132,26 @@ public sealed class ResultService : IResultService
             .OrderBy(e => e.CourseId).Select(e => new
             {
                 e.CourseId, e.Course.Code, e.Course.Title,
-                Published = _db.Quizzes.Count(q => q.CourseId == e.CourseId && (q.Status == QuizStatus.Published || q.Status == QuizStatus.Closed))
+                Published = _db.Quizzes.Count(q => q.CourseId == e.CourseId && (q.Status == QuizStatus.Published || q.Status == QuizStatus.Closed) &&
+                    !_db.Topics.Any(t => t.Id == q.TopicId && t.IsHidden))
             }).ToListAsync(ct);
         if (courses.Count == 0) return new(0, 0, 0, null, 0, [], [], [], []);
         var attempts = CurrentAttempts(studentId);
         var metrics = await attempts.GroupBy(a => a.Quiz.CourseId).Select(g => new
         {
-            CourseId = g.Key, Average = g.Average(a => (decimal?)a.Score),
-            Completed = g.Where(a => a.Quiz.Status == QuizStatus.Published || a.Quiz.Status == QuizStatus.Closed).Select(a => a.QuizId).Distinct().Count()
+            CourseId = g.Key, Average = g.Average(a => (decimal?)a.Score)
         }).ToListAsync(ct);
+        // Tách truy vấn: SQL Server không cho truy vấn con (chủ đề ẩn) nằm trong hàm gộp COUNT.
+        var completedByCourse = (await attempts.Where(a => (a.Quiz.Status == QuizStatus.Published || a.Quiz.Status == QuizStatus.Closed) &&
+                !_db.Topics.Any(t => t.Id == a.Quiz.TopicId && t.IsHidden))
+            .Select(a => new { a.Quiz.CourseId, a.QuizId }).Distinct().ToListAsync(ct))
+            .GroupBy(x => x.CourseId).ToDictionary(g => g.Key, g => g.Count());
         var progress = courses.Select(course =>
         {
             var metric = metrics.SingleOrDefault(m => m.CourseId == course.CourseId);
+            var done = completedByCourse.GetValueOrDefault(course.CourseId);
             return new StudentCourseProgressDto(course.CourseId, course.Code, course.Title, course.Published,
-                metric?.Completed ?? 0, Percent(metric?.Completed ?? 0, course.Published), RoundScore(metric?.Average));
+                done, Percent(done, course.Published), RoundScore(metric?.Average));
         }).ToList();
         var average = await attempts.Select(a => (decimal?)a.Score).AverageAsync(ct);
         var recent = await attempts.OrderByDescending(a => a.SubmittedAt).ThenByDescending(a => a.Id).Take(10)

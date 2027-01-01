@@ -23,7 +23,7 @@ internal static class ProgressEntry
         var settings = new Dictionary<string, string?>
         {
             ["ASPNETCORE_ENVIRONMENT"] = "Development", ["DotEnv__Enabled"] = "false",
-            ["Database__Provider"] = "Sqlite", ["Database__AutoMigrate"] = "true",
+            ["Auth__AllowSelfRegistration"] = "true", ["Database__Provider"] = "Sqlite", ["Database__AutoMigrate"] = "true",
             ["ConnectionStrings__Sqlite"] = "Data Source=" + Path.Combine(directory, "test.sqlite"),
             ["Storage__RootPath"] = Path.Combine(directory, "Uploads"), ["Demo__Seed"] = "true",
             ["Demo__Password"] = password, ["Bootstrap__AdminUsername"] = "", ["Ai__Mode"] = "Disabled",

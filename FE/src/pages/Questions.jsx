@@ -74,17 +74,18 @@ export function QuestionBank({ courseId, token, topics, materials = [], question
       });
       cancel();
       onChange();
-    }, 'Đã lưu câu hỏi Draft. Kiểm tra trước khi duyệt.');
+    }, 'Đã lưu câu hỏi nháp. Kiểm tra trước khi duyệt.');
   }
   async function approve(id) {
     await action.run(async () => {
       await api(`/api/questions/${id}/approve`, { token, method: 'POST' });
       if (editingId === id) cancel();
       onChange();
-    }, 'Đã duyệt câu hỏi. Câu hỏi Approved có thể được đưa vào Quiz.');
+    }, 'Đã duyệt câu hỏi. Câu đã duyệt có thể đưa vào bài kiểm tra.');
   }
   async function reject(id) {
-    if (!window.confirm('Loại câu hỏi Draft này? Câu bị loại không thể duyệt hay đưa vào Quiz.')) return;
+    if (!window.confirm('Loại câu hỏi nháp này? Câu bị loại không thể duyệt hay đưa vào bài kiểm tra.'))
+      return;
     await action.run(async () => {
       await api(`/api/questions/${id}/reject`, { token, method: 'POST' });
       if (editingId === id) cancel();
@@ -95,7 +96,7 @@ export function QuestionBank({ courseId, token, topics, materials = [], question
     await action.run(async () => {
       await api(`/api/questions/${id}/duplicate`, { token, method: 'POST' });
       onChange();
-    }, 'Đã nhân bản thành câu Draft mới.');
+    }, 'Đã nhân bản thành câu nháp mới.');
   }
   async function assignCategory(id, categoryId) {
     await action.run(async () => {
@@ -273,7 +274,7 @@ export function QuestionBank({ courseId, token, topics, materials = [], question
                 />
               </Field>
               <div className="actions">
-                <button className="btn primary">Lưu Draft</button>
+                <button className="btn primary">Lưu bản nháp</button>
                 {editingId && (
                   <button className="btn outline" type="button" onClick={cancel}>
                     Hủy sửa
@@ -298,8 +299,8 @@ export function QuestionBank({ courseId, token, topics, materials = [], question
               onChange={event => setFilters({ ...filters, status: event.target.value })}
             >
               <option value="">Tất cả trạng thái</option>
-              <option value="Draft">Draft</option>
-              <option value="Approved">Approved</option>
+              <option value="Draft">Bản nháp</option>
+              <option value="Approved">Đã duyệt</option>
               <option value="Rejected">Đã loại</option>
             </select>
           </Field>
@@ -435,7 +436,7 @@ export function QuestionBank({ courseId, token, topics, materials = [], question
               {question.status === 'Draft' && (
                 <div className="actions">
                   <button className="btn outline" disabled={action.busy} onClick={() => edit(question)}>
-                    Sửa Draft
+                    Sửa
                   </button>
                   <button
                     className="btn outline"
@@ -489,10 +490,7 @@ function CategoryManager({ courseId, token, categories }) {
     }, 'Đã xóa danh mục.');
   }
   return (
-    <Panel
-      title="Danh mục câu hỏi"
-      subtitle="Nhóm câu hỏi trong ngân hàng (giống Question categories của Moodle)."
-    >
+    <Panel title="Danh mục câu hỏi" subtitle="Nhóm câu hỏi trong ngân hàng để lọc và chọn nhanh khi soạn đề.">
       <Notice {...action} />
       <form onSubmit={add} className="actions">
         <input
@@ -560,13 +558,13 @@ function QuestionImport({ courseId, token, topics, onChange }) {
       });
       setPicked([]);
       onChange();
-    }, 'Đã sao chép câu hỏi thành Draft trong khóa này.');
+    }, 'Đã sao chép câu hỏi thành bản nháp trong khóa này.');
   }
   const others = (courses.data || []).filter(course => course.id !== courseId);
   return (
     <Panel
       title="Dùng lại câu hỏi từ khóa khác"
-      subtitle="Chọn câu hỏi trong khóa học khác bạn phụ trách để sao chép sang khóa này (thành câu Draft)."
+      subtitle="Chọn câu hỏi trong khóa học khác bạn phụ trách để sao chép sang khóa này (thành câu nháp)."
     >
       <Notice {...action} />
       <div className="formgrid">

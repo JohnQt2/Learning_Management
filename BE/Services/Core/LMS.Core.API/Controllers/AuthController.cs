@@ -20,8 +20,8 @@ public sealed class AuthController : ControllerBase
     [EnableRateLimiting("auth")]
     public async Task<ActionResult<LoginResponse>> Register([FromBody] RegisterRequest input, CancellationToken ct)
     {
-        // Tài khoản do quản trị viên cấp: đặt Auth__AllowSelfRegistration=false để tắt tự đăng ký.
-        if (!_config.GetValue("Auth:AllowSelfRegistration", true))
+        // Tài khoản do quản trị viên cấp nên mặc định tắt tự đăng ký; đặt Auth__AllowSelfRegistration=true để mở lại.
+        if (!_config.GetValue("Auth:AllowSelfRegistration", false))
             return Problem(statusCode: StatusCodes.Status403Forbidden, title: "Tài khoản do quản trị viên cấp; liên hệ quản trị viên để được tạo tài khoản");
         var user = await _auth.RegisterStudentAsync(input, ct);
         return StatusCode(StatusCodes.Status201Created, CreateLoginResponse(user));

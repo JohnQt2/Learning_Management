@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { api } from '../api.js';
 import { Field, LoadState, Notice, Panel, Tag, useAction, useLoad } from '../shared.jsx';
-import { AI_FEATURES, parseUserRows } from '../utils.js';
+import { AI_FEATURES, csvLine, parseUserRows } from '../utils.js';
 
 // Tài khoản do quản trị viên cấp: tạo từng người hoặc nhập danh sách; mật khẩu tạm chỉ hiện một lần.
 export function AdminAccounts({ token, onChange }) {
@@ -47,11 +47,7 @@ export function AdminAccounts({ token, onChange }) {
   }
   function downloadCsv() {
     const lines = ['username,fullName,status,temporaryPassword,message'].concat(
-      rows.map(r =>
-        [r.username, '', r.status, r.temporaryPassword || '', r.message]
-          .map(v => `"${String(v).replace(/"/g, '""')}"`)
-          .join(',')
-      )
+      rows.map(r => csvLine([r.username, '', r.status, r.temporaryPassword || '', r.message]))
     );
     const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
     const link = document.createElement('a');
@@ -202,28 +198,30 @@ export function AiUsage({ token }) {
         {usage.data && (
           <>
             {!usage.data.aiConfigured && <p className="muted">Máy chủ đang tắt AI.</p>}
-            <table className="gradebook">
-              <thead>
-                <tr>
-                  <th>Tính năng</th>
-                  <th>Tổng</th>
-                  <th>Thành công</th>
-                  <th>Lỗi</th>
-                  <th>Request tới nhà cung cấp</th>
-                </tr>
-              </thead>
-              <tbody>
-                {usage.data.features.map(row => (
-                  <tr key={row.feature}>
-                    <td>{AI_FEATURES[row.feature] || row.feature}</td>
-                    <td>{row.total}</td>
-                    <td>{row.success}</td>
-                    <td>{row.failed}</td>
-                    <td>{row.providerRequests}</td>
+            <div className="table-scroll">
+              <table className="gradebook">
+                <thead>
+                  <tr>
+                    <th>Tính năng</th>
+                    <th>Tổng</th>
+                    <th>Thành công</th>
+                    <th>Lỗi</th>
+                    <th>Lượt gọi dịch vụ AI</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {usage.data.features.map(row => (
+                    <tr key={row.feature}>
+                      <td>{AI_FEATURES[row.feature] || row.feature}</td>
+                      <td>{row.total}</td>
+                      <td>{row.success}</td>
+                      <td>{row.failed}</td>
+                      <td>{row.providerRequests}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </>
         )}
       </LoadState>

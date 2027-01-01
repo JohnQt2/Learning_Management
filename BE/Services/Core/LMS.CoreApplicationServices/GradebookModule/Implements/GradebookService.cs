@@ -35,9 +35,11 @@ public sealed class GradebookService : IGradebookService
         var keys = quizzes.Select(q => (GradeSource.Quiz, q.Id)).Concat(assignments.Select(a => (GradeSource.Assignment, a.Id))).ToList();
         // Trọng số tùy chỉnh chỉ dùng khi phủ đúng mọi cột hiện có; khi có cột mới thì quay về chia đều để tổng luôn là 100%.
         var custom = weights.Count == keys.Count && keys.All(k => weights.Any(w => w.SourceType == k.Item1 && w.SourceId == k.Item2));
+        // Chia đều hai chữ số thập phân; cột cuối nhận phần lẻ để tổng đúng 100% (VD 33,33 + 33,33 + 33,34).
+        var share = keys.Count == 0 ? 0 : Math.Floor(10000m / keys.Count) / 100m;
         decimal WeightOf(string type, int id) => custom
             ? weights.Single(w => w.SourceType == type && w.SourceId == id).Weight
-            : keys.Count == 0 ? 0 : Round(100m / keys.Count);
+            : keys[^1] == (type, id) ? 100m - share * (keys.Count - 1) : share;
         var columns = quizzes.Select(q => new GradeColumnDto(GradeSource.Quiz, q.Id, q.Title, WeightOf(GradeSource.Quiz, q.Id), LearningRules.MaxScore))
             .Concat(assignments.Select(a => new GradeColumnDto(GradeSource.Assignment, a.Id, a.Title, WeightOf(GradeSource.Assignment, a.Id), a.MaxGrade)))
             .ToList();

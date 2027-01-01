@@ -462,7 +462,7 @@ function CourseOutline({ data, lecturer, sections, onSection }) {
     })),
   ];
   return (
-    <nav className="outline" aria-label="Mục lục khóa học">
+    <nav className="outline-nav" aria-label="Mục lục khóa học">
       <p className="outline-title">Mục lục</p>
       <ol>
         {groups.map(group => (

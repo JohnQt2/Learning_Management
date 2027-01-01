@@ -31,13 +31,21 @@ public sealed class TimelineService : ITimelineService
         var items = new List<TimelineItemDto>();
 
         var assignments = await _db.Assignments.AsNoTracking().Where(a => courseIds.Contains(a.CourseId) && a.DueAt >= from && a.DueAt <= to)
-            .Select(a => new { a.Id, a.CourseId, a.Title, a.DueAt, a.CutoffAt }).ToListAsync(ct);
+            .Select(a => new { a.Id, a.CourseId, a.TopicId, a.Title, a.DueAt, a.CutoffAt }).ToListAsync(ct);
         var assignmentIds = assignments.Select(a => a.Id).ToList();
         if (role == Roles.Student)
         {
             var submitted = await _db.AssignmentSubmissions.AsNoTracking().Where(s => s.StudentId == userId && assignmentIds.Contains(s.AssignmentId))
                 .Select(s => s.AssignmentId).ToListAsync(ct);
-            foreach (var a in assignments)
+            // Mục thuộc chủ đề ẩn hoặc đang khóa không lên lịch, giống trang khóa học (FR31).
+            var lockedTopics = new HashSet<int>();
+            var lockedQuizzes = new HashSet<int>();
+            foreach (var courseId in courseIds)
+            {
+                lockedTopics.UnionWith((await TopicAccess.LockedForStudentAsync(_db, courseId, userId, now, ct)).Keys);
+                lockedQuizzes.UnionWith((await TopicAccess.LockedQuizzesForStudentAsync(_db, courseId, userId, now, ct)).Keys);
+            }
+            foreach (var a in assignments.Where(a => a.TopicId is not int t || !lockedTopics.Contains(t)))
             {
                 var due = QuizService.AsUtc(a.DueAt)!.Value;
                 var done = submitted.Contains(a.Id);
@@ -50,7 +58,7 @@ public sealed class TimelineService : ITimelineService
             var quizIds = quizzes.Select(q => q.Id).ToList();
             var used = await _db.QuizAttempts.AsNoTracking().Where(a => a.StudentId == userId && quizIds.Contains(a.QuizId) && a.Status == AttemptStatus.Submitted)
                 .GroupBy(a => a.QuizId).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(ct);
-            foreach (var q in quizzes)
+            foreach (var q in quizzes.Where(q => !lockedQuizzes.Contains(q.Id)))
             {
                 var done = (used.SingleOrDefault(u => u.Key == q.Id)?.Count ?? 0) >= q.MaxAttempts;
                 if (QuizService.AsUtc(q.OpenAt) is DateTime open && open >= now)

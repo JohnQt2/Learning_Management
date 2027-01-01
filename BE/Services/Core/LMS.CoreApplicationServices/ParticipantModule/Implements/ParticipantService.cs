@@ -83,6 +83,8 @@ public sealed class ParticipantService : IParticipantService
         await _courses.RequireOwnerAsync(quiz.CourseId, lecturerId, ct);
         if (request.TopicId is int topicId && !await _db.Topics.AnyAsync(t => t.Id == topicId && t.CourseId == quiz.CourseId, ct))
             throw new AppException(400, "Chủ đề không thuộc khóa học của Quiz");
+        if (request.TopicId is int target && await _db.Topics.AnyAsync(t => t.Id == target && t.RequiredQuizId == quizId, ct))
+            throw new AppException(400, "Quiz này là điều kiện mở của chính chủ đề đó; bỏ điều kiện trước khi chuyển Quiz vào");
         quiz.TopicId = request.TopicId;
         await _db.SaveChangesAsync(ct);
     }

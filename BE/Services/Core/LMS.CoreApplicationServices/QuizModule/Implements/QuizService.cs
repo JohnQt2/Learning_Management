@@ -76,7 +76,12 @@ public sealed class QuizService : IQuizService
         await _courses.RequireMemberAsync(courseId, userId, role, ct);
         var query = _db.Quizzes.AsNoTracking().Include(q => q.QuizQuestions).Where(x => x.CourseId == courseId);
         // Sinh viên thấy cả Quiz đã đóng để xem lại kết quả, nhưng không làm bài mới được.
-        if (role == Roles.Student) query = query.Where(x => x.Status == QuizStatus.Published || x.Status == QuizStatus.Closed);
+        if (role == Roles.Student)
+        {
+            // Quiz thuộc chủ đề ẩn hoặc đang khóa không hiện, giống học liệu và bài tập (FR31).
+            var locked = (await TopicAccess.LockedQuizzesForStudentAsync(_db, courseId, userId, Now, ct)).Keys.ToList();
+            query = query.Where(x => (x.Status == QuizStatus.Published || x.Status == QuizStatus.Closed) && !locked.Contains(x.Id));
+        }
         var quizzes = await query.OrderByDescending(x => x.Id).ToListAsync(ct);
         return quizzes.Select(Map).ToList();
     }
@@ -180,7 +185,7 @@ public sealed class QuizService : IQuizService
         quiz.Revision++;
         quiz.PublishedAt = Now;
         await _db.SaveChangesAsync(ct);
-        await Notifier.ForCourseStudentsAsync(_db, quiz.CourseId, NotificationType.Quiz, quiz.Id, $"Bài kiểm tra mới: {quiz.Title}", Now, ct);
+        await Notifier.ForCourseStudentsAsync(_db, quiz.CourseId, NotificationType.Quiz, quiz.Id, $"Bài kiểm tra mới: {quiz.Title}", Now, ct, quiz.TopicId);
         await _db.SaveChangesAsync(ct);
         return Map(quiz);
     }
@@ -198,9 +203,19 @@ public sealed class QuizService : IQuizService
     {
         var now = Now;
         if (AsUtc(quiz.OpenAt) is DateTime open && now < open)
-            throw new AppException(409, $"Quiz chưa mở; giờ mở (UTC) {open:yyyy-MM-dd HH:mm}");
+            throw new AppException(409, $"Quiz chưa mở; mở lúc {VietnamTime.Format(open)}");
         if (AsUtc(quiz.CloseAt) is DateTime close && now > close + closeGrace)
             throw new AppException(409, "Đã quá giờ đóng Quiz");
+    }
+    /// <summary>Chặn lượt làm mới khi chủ đề chứa Quiz bị khóa. Lượt đang làm dở vẫn được làm tiếp và nộp;
+    /// grace giữ quyền nộp cho sinh viên đang làm đúng lúc chủ đề đóng.</summary>
+    private async Task RequireTopicOpenAsync(Quiz quiz, int studentId, TimeSpan grace, CancellationToken ct)
+    {
+        if (quiz.TopicId is null) return;
+        if (!(await TopicAccess.LockedQuizzesForStudentAsync(_db, quiz.CourseId, studentId, Now, ct)).TryGetValue(quiz.Id, out var reason)) return;
+        if (grace > TimeSpan.Zero && reason != TopicAccess.Hidden &&
+            !(await TopicAccess.LockedQuizzesForStudentAsync(_db, quiz.CourseId, studentId, Now - grace, ct)).ContainsKey(quiz.Id)) return;
+        throw new AppException(403, TopicAccess.Message(reason));
     }
     private static string AttemptsExhaustedMessage(Quiz quiz)
         => quiz.MaxAttempts <= 1 ? "Sinh viên đã nộp Quiz này" : $"Đã dùng hết {quiz.MaxAttempts} lượt làm bài";
@@ -242,6 +257,7 @@ public sealed class QuizService : IQuizService
         var attempts = await AttemptsAsync(quizId, studentId, false, ct);
         var used = attempts.Count(a => a.Status == AttemptStatus.Submitted);
         var active = attempts.FirstOrDefault(a => a.Status == AttemptStatus.InProgress && !Expired(a));
+        if (active is null) await RequireTopicOpenAsync(quiz, studentId, TimeSpan.Zero, ct);
         var info = Info(quiz, used, active);
         // Quiz có giới hạn thời gian: chỉ trả câu hỏi sau khi sinh viên bấm Bắt đầu (đồng hồ chạy theo giờ máy chủ).
         // IsCorrect and Explanation are intentionally absent from this contract.
@@ -260,6 +276,7 @@ public sealed class QuizService : IQuizService
             return new(quiz.Id, quiz.Title, BuildQuestions(quiz, studentId, active.AttemptNo), quiz.Description,
                 Info(quiz, attempts.Count(a => a.Status == AttemptStatus.Submitted), active));
         if (active is not null) FinalizeExpired(active);
+        await RequireTopicOpenAsync(quiz, studentId, TimeSpan.Zero, ct);
         var used = attempts.Count(a => a.Status == AttemptStatus.Submitted);
         if (used >= quiz.MaxAttempts)
         {
@@ -301,6 +318,7 @@ public sealed class QuizService : IQuizService
         {
             if (quiz.TimeLimitMinutes is not null) throw new AppException(409, "Quiz có giới hạn thời gian: hãy bấm Bắt đầu làm bài trước");
             RequireOpenWindow(quiz, Grace);
+            await RequireTopicOpenAsync(quiz, studentId, Grace, ct);
         }
         else if (Expired(active))
         {

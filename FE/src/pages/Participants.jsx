@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { api } from '../api.js';
 import { LoadState, Notice, useAction, useLoad } from '../shared.jsx';
 import { initials, sinceText, splitName, viInitial, VI_ALPHABET } from '../ui/pattern.js';
-import { formatTime } from '../utils.js';
+import { csvLine, formatTime } from '../utils.js';
 import { BulkEnroll } from './CourseTools.jsx';
 
 const ROLE_LABEL = { Lecturer: 'Giảng viên', Student: 'Học viên' };
@@ -130,22 +130,17 @@ export function Participants({ courseId, token, role, students = [], onChange })
     }, `Đã gỡ ${people.length} học viên khỏi khóa học.`);
   }
   function downloadCsv(people) {
-    const escape = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
     const lines = [
-      ['Họ và tên', 'Tên đăng nhập', 'Email', 'Vai trò', 'Ghi danh', 'Truy cập gần nhất']
-        .map(escape)
-        .join(','),
+      csvLine(['Họ và tên', 'Tên đăng nhập', 'Email', 'Vai trò', 'Ghi danh', 'Truy cập gần nhất']),
       ...people.map(p =>
-        [
+        csvLine([
           p.fullName,
           p.username,
           p.email,
           ROLE_LABEL[p.role],
           formatTime(p.enrolledAt),
           p.lastAccessAt ? formatTime(p.lastAccessAt) : 'Chưa bao giờ',
-        ]
-          .map(escape)
-          .join(',')
+        ])
       ),
     ];
     const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });

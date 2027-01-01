@@ -1,6 +1,6 @@
-﻿# Cấu hình Backend và Frontend
+# Cấu hình Backend và Frontend
 
-Đối chiếu mã ngày 29/10/2026. Cấu hình không tự thay đổi tài khoản hoặc chuyển dữ liệu khi đổi provider.
+Đối chiếu mã ngày 29/12/2026. Cấu hình không tự thay đổi tài khoản hoặc chuyển dữ liệu khi đổi provider.
 
 ## File nào dùng ở đâu?
 

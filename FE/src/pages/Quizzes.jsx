@@ -48,7 +48,7 @@ export function LecturerQuizzes({
       setCreate(blank());
       setSelectedId(data.id);
       onChange();
-    }, 'Đã tạo Quiz Draft. Chọn câu hỏi Approved và lưu trước khi phát hành.');
+    }, 'Đã tạo bài kiểm tra nháp. Chọn câu hỏi đã duyệt và lưu trước khi phát hành.');
   }
   async function moveTopic(quiz, topicId) {
     await action.run(async () => {
@@ -74,7 +74,7 @@ export function LecturerQuizzes({
         subtitle={
           single
             ? 'Soạn câu hỏi, cấu hình thời gian và lượt làm, phát hành và xem thống kê.'
-            : 'Soạn Draft, chọn các câu hỏi đã duyệt, kiểm tra nội dung rồi phát hành.'
+            : 'Soạn bản nháp, chọn các câu hỏi đã duyệt, kiểm tra nội dung rồi phát hành.'
         }
       >
         <Notice {...action} />
@@ -112,7 +112,7 @@ export function LecturerQuizzes({
                   onChange={event => setCreate({ ...create, description: event.target.value })}
                 />
               </Field>
-              <button className="btn primary">Tạo Quiz Draft</button>
+              <button className="btn primary">Tạo bài kiểm tra nháp</button>
             </fieldset>
           </form>
         )}
@@ -333,9 +333,9 @@ function QuizSettingsForm({ quiz, token, onChange }) {
 function QuizEditor({ id, token, questions, onChange, close }) {
   const quiz = useLoad(signal => api(`/api/quizzes/${id}/authoring`, { token, signal }), [id, token]);
   return (
-    <Panel title={`Nội dung Quiz #${id}`}>
+    <Panel title="Nội dung bài kiểm tra">
       <button className="btn outline" onClick={close}>
-        Đóng Quiz
+        Thu gọn
       </button>
       <LoadState resource={quiz}>
         {quiz.data && (
@@ -396,7 +396,7 @@ function AuthoringForm({ quiz, token, questions, onChange }) {
       },
       publish
         ? 'Đã phát hành Quiz. Sinh viên trong khóa học có thể làm bài.'
-        : 'Đã lưu Quiz Draft và danh sách câu hỏi.'
+        : 'Đã lưu bản nháp và danh sách câu hỏi.'
     );
   }
   return (
@@ -421,7 +421,7 @@ function AuthoringForm({ quiz, token, questions, onChange }) {
                 onChange={event => setForm({ ...form, description: event.target.value })}
               />
             </Field>
-            <h3>Chọn câu hỏi Approved ({form.questionIds.length} đã chọn)</h3>
+            <h3>Chọn câu hỏi đã duyệt ({form.questionIds.length} đã chọn)</h3>
             {approved.length ? (
               approved.map(question => (
                 <label key={question.id} className="checkboxline">
@@ -447,7 +447,7 @@ function AuthoringForm({ quiz, token, questions, onChange }) {
             )}
             <div className="actions">
               <button className="btn outline" type="submit" value="save">
-                Lưu Quiz Draft
+                Lưu bản nháp
               </button>
               <button
                 className="btn primary"
@@ -468,7 +468,7 @@ function AuthoringForm({ quiz, token, questions, onChange }) {
             <Tag ok={quiz.status === 'Published'}>{QUIZ_STATUS[quiz.status] || quiz.status}</Tag>
             {quiz.status === 'Published' && (
               <button className="btn outline" disabled={action.busy} onClick={closeQuiz}>
-                Đóng bài kiểm tra
+                Kết thúc nhận bài
               </button>
             )}
           </div>

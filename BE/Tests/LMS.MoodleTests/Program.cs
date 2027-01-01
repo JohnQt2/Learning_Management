@@ -218,7 +218,7 @@ try
     using (var x = new ZipArchive(new MemoryStream(xlsx)))
     {
         var sheet = new StreamReader(x.GetEntry("xl/worksheets/sheet1.xml")!.Open()).ReadToEnd();
-        Check(name == "so_diem_MOODLE101.xlsx" && sheet.Contains("Sinh viên Development") && sheet.Contains("<v>5.6</v>"), "Xuất sổ điểm ra .xlsx");
+        Check(name == "so_diem_MOODLE101.xlsx" && sheet.Contains("Sinh viên Demo") && sheet.Contains("<v>5.6</v>"), "Xuất sổ điểm ra .xlsx");
     }
 
     // ---------- Timeline (FR27)
@@ -240,6 +240,7 @@ Console.WriteLine($"Moodle parity tests passed: {passed}");
 passed += await Dot5Tests.RunAsync();
 passed += await Dot6Tests.RunAsync();
 passed += await AdminTests.RunAsync();
+passed += await Dot7Tests.RunAsync();
 Console.WriteLine($"All Moodle tests passed: {passed}");
 
 sealed class ManualClock(DateTimeOffset start) : TimeProvider

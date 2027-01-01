@@ -1,28 +1,43 @@
-﻿# Database, migrations và bảo toàn dữ liệu
+# Database, migrations và bảo toàn dữ liệu
 
-Mã ngày 29/10/2026 dùng 13 bảng nghiệp vụ, không tạo thêm mô hình quản lý khoa/ngành/lớp hành chính. SQLite dùng local; SQL Server là provider riêng. Đổi `Database:Provider` không chuyển dữ liệu giữa hai DB.
+Bản ngày 29/12/2026 có 29 bảng, 10 migration cho mỗi hệ quản trị; không có mô hình khoa/ngành/lớp hành chính. SQLite dùng local; SQL Server là provider riêng. Đổi `Database:Provider` không chuyển dữ liệu giữa hai DB.
 
 ## Bảng và quan hệ
 
 | Bảng | Vai trò/cột đáng chú ý |
 |---|---|
-| Users | Username duy nhất; PasswordHash, Role, IsLocked, SecurityVersion; Email?, CreatedAt? |
-| Courses | Code/JoinCode duy nhất; LecturerId → Users; Title/Description |
+| Users | Username duy nhất; PasswordHash, Role, IsLocked, SecurityVersion, MustChangePassword; Email? (ứng dụng chặn trùng), CreatedAt?, LastLoginAt? |
+| Courses | Code/JoinCode duy nhất; LecturerId → Users; Title/Description, Category, Semester, IsHidden, DeletedAt? |
 | Enrollments | CourseId → Courses, StudentId → Users, EnrolledAt; UNIQUE(CourseId,StudentId) |
-| Topics | CourseId → Courses, Name |
+| Topics | CourseId → Courses, Name, Summary, SortOrder, IsHidden, AvailableFrom?/AvailableUntil?, RequiredQuizId?/RequiredScore? |
 | LearningMaterials | Course/Topic, Title/OriginalFileName, StoragePath nội bộ, ExtractedText, FileFormat/ContentType, SizeBytes?, UploadedById?, UploadedAt?, ExtractionStatus/Message, IsDeleted |
-| Questions | Course/Topic/Material?, Content/Explanation, Source/Status, Difficulty?, SourceChunkIndex?/SourceStartCharacter?/SourceEndCharacter? |
+| Questions | Course/Topic/Material?, Content/Explanation, Source/Status, Difficulty?, SourceChunkIndex?/SourceStartCharacter?/SourceEndCharacter?, Type (Single, Multi, TrueFalse), CategoryId? |
 | AnswerOptions | QuestionId → Questions, Content, IsCorrect |
-| Quizzes | CourseId → Courses, Title/Description, Status/PublishedAt, Revision |
+| Quizzes | CourseId → Courses, TopicId?, Title/Description, Status/PublishedAt, Revision; OpenAt?/CloseAt?, TimeLimitMinutes?, MaxAttempts, GradingMethod, PassGrade?, trộn câu/đáp án, tùy chọn xem lại |
 | QuizQuestions | PK(QuizId,QuestionId), liên kết câu được chọn |
-| QuizAttempts | Quiz/Student, Status, Score decimal(5,2), SubmittedAt; UNIQUE(QuizId,StudentId) |
-| StudentAnswers | Attempt/Question/SelectedOption, IsCorrect do Backend ghi |
+| QuizAttempts | Quiz/Student, AttemptNo, Status, StartedAt, DeadlineAt?, Score decimal(5,2), SubmittedAt; UNIQUE(QuizId,StudentId,AttemptNo) |
+| StudentAnswers | Attempt/Question/SelectedOption, SelectedOptionIds (câu nhiều đáp án), IsCorrect do Backend ghi, AiExplanation? |
 | MaterialRecommendations | Attempt/Material/Topic, gợi ý tại thời điểm Submit |
 | AIGenerationLogs | Material, Status/ErrorMessage/CreatedAt; RequestedQuestionCount?, GeneratedQuestionCount?, ChunkCount?, ProviderRequestCount?, DurationMilliseconds? |
+| QuestionCategories | CourseId, Name; UNIQUE(CourseId,Name) |
+| Assignments | CourseId, TopicId?, Title/Description, AllowFrom?/DueAt/CutoffAt?, AllowFile/AllowText, MaxFiles/MaxBytes, MaxGrade |
+| AssignmentSubmissions | Assignment/Student, Text, Status, Grade?/Feedback/GradedById?; UNIQUE(AssignmentId,StudentId) |
+| SubmissionFiles | SubmissionId, OriginalName, StoredName do máy chủ sinh, SizeBytes, ContentType |
+| GradeItems | CourseId, SourceType (Quiz/Assignment), SourceId, Weight; UNIQUE(CourseId,SourceType,SourceId) |
+| Announcements | CourseId, AuthorId, Title/Body, IsPinned |
+| CourseResources | CourseId, TopicId, Kind (Url/Video), Title/Url/Description |
+| Notifications | UserId, CourseId?, Type, RefId?, Message, ReadAt? |
+| ForumThreads, ForumPosts | Course/Author, Title, Body, IsHidden, LastPostAt |
+| CourseAiSettings | CourseId, Feature, Enabled; UNIQUE(CourseId,Feature) |
+| MaterialSummaries | MaterialId duy nhất, Summary |
+| AiUsageLogs | CourseId?, UserId, Feature, Status, ProviderRequestCount, DurationMilliseconds; không lưu nội dung gửi AI |
+| CourseAccesses | UserId, CourseId, LastAccessAt; UNIQUE(UserId,CourseId) |
+| CourseCategories | Name duy nhất, Description, SortOrder |
+| AuditLogs | At, ActorId?/ActorName, Action, TargetType/TargetId?, Detail |
 
 FK dùng Restrict để giữ lịch sử và tránh multiple cascade paths của SQL Server. Validation Service kiểm tra Course/Topic/Question/option cùng phạm vi; không thêm hàng loạt composite FK làm hỏng legacy. Index/FK do migrations thể hiện chính xác.
 
-Không có endpoint xóa Course, Topic, User hoặc bài nộp. DELETE học liệu là xóa mềm: IsDeleted=true, giữ bản ghi và tệp vật lý. List/preview/download/newAI/recommendations không sử dụng học liệu đã xóa; câu hỏi, Quiz và kết quả trước đó còn nguyên.
+Admin xóa Course là xóa mềm (DeletedAt) và khôi phục được. Topic chỉ xóa được khi rỗng. Không có API xóa User. Sinh viên chỉ gỡ được bài nộp của mình khi còn hạn và chưa chấm. DELETE học liệu là xóa mềm: IsDeleted=true, giữ bản ghi và tệp vật lý. List/preview/download/newAI/recommendations không sử dụng học liệu đã xóa; câu hỏi, Quiz và kết quả trước đó còn nguyên.
 
 ## Metadata và dữ liệu legacy
 
@@ -32,7 +47,7 @@ Học liệu cũ có thể chưa biết size/uploader/upload time. Migration gi�
 
 Question/AI log cũ giữ nguồn/dữ liệu đã có; field provenance/độ khó/count mới có thể null. SourceChunkIndex bắt đầu 1; range ký tự bắt đầu 0, cuối không bao gồm, đơn vị UTF-16 trên văn bản trích xuất lúc sinh. Không có bảng snapshot toàn bộ nguồn riêng cho mỗi generation; nguồn truy theo Material và tệp gốc được giữ.
 
-## Sáu migration cho mỗi provider
+## Mười migration cho mỗi provider
 
 `SqliteLmsDbContext` và `SqlServerLmsDbContext` cùng model `LmsDbContext` nhưng có snapshot/migration riêng trong `Infrastructure/Persistence/Migrations/Sqlite` và `SqlServer`.
 
@@ -44,12 +59,16 @@ Question/AI log cũ giữ nguồn/dữ liệu đã có; field provenance/độ k
 | 4 | MaterialExtractionMetadata | Metadata/status của học liệu; IsDeleted default false, uploader FK nullable |
 | 5 | AiGenerationProvenance | Question difficulty/chunk/range và số liệu vận hành generation log nullable |
 | 6 | QuizRevision | Quizzes.Revision default 0, concurrency guard cho thay đổi Draft/publish |
+| 7 | MoodleParityDot4 | Cấu hình Quiz, nhiều lượt làm; Assignments, AssignmentSubmissions, SubmissionFiles, GradeItems, Announcements, CourseResources |
+| 8 | MoodleFullDot5 | Loại câu hỏi, giới hạn chủ đề; QuestionCategories, Notifications, ForumThreads/Posts, CourseAiSettings, MaterialSummaries, AiUsageLogs |
+| 9 | HuceLmsUiDot6 | Course.Category/Semester, Quiz.TopicId; CourseAccesses |
+| 10 | AdminConsoleDot6 | Course.IsHidden/DeletedAt, User.MustChangePassword/LastLoginAt; CourseCategories, AuditLogs |
 
 Các migration mới bổ sung cột/FK/index theo provider, không chủ động xóa hàng nghiệp vụ. SQLite có thể phải rebuild bảng để áp dụng FK/cột; vì vậy không suy diễn an toàn chỉ từ tên ADD COLUMN: luôn kiểm tra bản sao và dữ liệu sau migrate.
 
 Migration ID từng provider có timestamp khác nhau. Trạng thái hiện tại của DB local và backup thực tế xem [VERIFICATION](VERIFICATION.md); có source migration không đồng nghĩa nó đã được áp dụng vào mọi database.
 
-DB SQLite local đã áp dụng từ 2 lên 6 migrations sau full gate và backup mới `artifacts/backups/upgrade_before_apply_20261029T055404Z`. Đối chiếu 13 bảng/38 hàng cũ giữ nguyên từng giá trị; 1 tệp Uploads giữ hash; integrity đúng, không có FK lỗi; metadata legacy nullable và Revision=0 đúng dự kiến. Bằng chứng: `artifacts/verification/local-upgrade-result.json`. Đây là trạng thái DB local được kiểm tra, không thay thế quy trình upgrade cho DB người nhận khác.
+Database đang dùng ở mức 6 migration (bản tháng 10) nâng thẳng lên 10 khi khởi động ở Development hoặc bằng `--migrate-only`; dữ liệu cũ giữ nguyên, trường mới nhận giá trị mặc định.
 
 ## Tính nhất quán và thống kê
 
@@ -67,7 +86,7 @@ DB SQLite local đã áp dụng từ 2 lên 6 migrations sau full gate và backu
 
 DatabaseBootstrap kiểm tra DB có bảng nhưng chưa có migration history và từ chối trước migration. DB đã có history hoặc DB mới dùng EF migrations bình thường.
 
-Bản chụp trước nâng cấp ngày 29/10 có 13 bảng nghiệp vụ và 38 hàng đã tồn tại. Thử nâng cấp trên bản sao đã áp dụng 6 migration, giữ từng giá trị cột cũ/số hàng, integrity và FK đúng; file nguồn không bị thay đổi bởi công cụ copy-only. Kết quả cuối cùng được tập hợp tại [VERIFICATION](VERIFICATION.md), không dùng số hàng này để mô tả mọi lần chạy sau khi người dùng tiếp tục nhập dữ liệu.
+Công cụ `scripts/verify_legacy_upgrade.py` kiểm tra việc nâng cấp trên bản sao; CI chạy công cụ này ở mỗi PR. Kết quả gần nhất ở [VERIFICATION](VERIFICATION.md).
 
 Từ gốc dự án, sau khi build Release:
 
@@ -87,7 +106,7 @@ Trước áp dụng thật: dừng writer, backup SQLite nhất quán cùng Uplo
 
 `scripts/baseline_sqlite.py` mặc định mở chỉ đọc, so sánh chính xác DDL/table/index/collation/hidden columns/FK, integrity và dữ liệu orphan. Chỉ với baseline legacy đúng mới chấp nhận `--apply`: khóa ghi, tạo SQLite backup rồi ghi migration history cho schema đã tồn tại. Không chạy lại CREATE TABLE.
 
-Schema tùy chỉnh/view/trigger/history lạ bị từ chối; không ép nhận baseline hoặc xóa DB. SQL Server legacy cần quy trình baseline manual được DBA review. [Biên bản xử lý startup cũ](STARTUP_DATABASE_FIX.md) là lịch sử trước bản nâng cấp này.
+Schema tùy chỉnh/view/trigger/history lạ bị từ chối; không ép nhận baseline hoặc xóa DB. SQL Server legacy cần quy trình baseline manual được DBA review. [Biên bản xử lý startup cũ](archive/2026-10-29/STARTUP_DATABASE_FIX.md) là lịch sử trước bản nâng cấp này.
 
 ## SQL Server và rollback
 

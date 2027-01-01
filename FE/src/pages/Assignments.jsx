@@ -124,7 +124,7 @@ export function AssignmentForm({ courseId, token, topics, initial, onSaved, onCa
             onChange={e => set({ dueAt: e.target.value })}
           />
         </Field>
-        <Field label="Khóa nộp hẳn (cut-off, để trống = vẫn nhận nộp muộn)">
+        <Field label="Khóa nộp hẳn (để trống = vẫn nhận nộp muộn)">
           <input
             type="datetime-local"
             value={form.cutoffAt}
@@ -209,7 +209,7 @@ export function LecturerAssignments({ courseId, token, topics }) {
     <>
       <Panel
         title="Giao bài tập"
-        subtitle="Giống Assignment của Moodle: giờ mở nộp, hạn nộp, hạn khóa, kiểu nộp, số tệp và dung lượng tối đa."
+        subtitle="Đặt giờ mở nộp, hạn nộp, hạn khóa, kiểu nộp, số tệp và dung lượng tối đa."
       >
         <AssignmentForm courseId={courseId} token={token} topics={topics} onSaved={() => list.reload()} />
       </Panel>
@@ -229,7 +229,7 @@ export function LecturerAssignments({ courseId, token, topics }) {
                         {assignment.gradedCount} · điểm tối đa {assignment.maxGrade}
                       </small>
                     </div>
-                    <div className="stack">
+                    <div className="actions">
                       <button className="btn primary" onClick={() => setSelected(assignment.id)}>
                         Xem bài nộp & chấm
                       </button>
@@ -469,7 +469,7 @@ export function StudentAssignments({ courseId, token }) {
                         <b>{assignment.title}</b>
                         <small>{deadlineText(assignment)}</small>
                       </div>
-                      <div className="stack">
+                      <div className="actions">
                         <Tag ok={mine ? mine.status === 'Submitted' : overdue ? false : undefined}>
                           {mine
                             ? mine.grade != null

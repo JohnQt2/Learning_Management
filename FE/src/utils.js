@@ -152,7 +152,7 @@ export function submissionAnswers(quiz, selected) {
 
 // Trạng thái hiển thị cho Quiz và câu hỏi.
 export const QUIZ_STATUS = { Draft: 'Bản nháp', Published: 'Đang mở', Closed: 'Đã đóng' };
-export const QUESTION_STATUS = { Draft: 'Draft', Approved: 'Approved', Rejected: 'Đã loại' };
+export const QUESTION_STATUS = { Draft: 'Bản nháp', Approved: 'Đã duyệt', Rejected: 'Đã loại' };
 
 // Đường dẫn theo trang bằng hash, ví dụ #/courses/12/quizzes. Không cần thêm thư viện router;
 // làm mới trang (F5) hoặc gửi link vẫn mở đúng màn hình.
@@ -305,8 +305,14 @@ export function bulkSummary(rows) {
   return skipped ? `Đã xử lý ${done} tài khoản, bỏ qua ${skipped}.` : `Đã xử lý ${done} tài khoản.`;
 }
 
+// Ô bắt đầu bằng = + - @ được thêm dấu nháy đơn để Excel không chạy nội dung người dùng nhập như công thức.
 export function csvLine(values) {
-  return values.map(value => `"${String(value ?? '').replace(/"/g, '""')}"`).join(',');
+  return values
+    .map(value => {
+      const text = String(value ?? '');
+      return `"${(/^[=+\-@\t\r]/.test(text) ? "'" + text : text).replace(/"/g, '""')}"`;
+    })
+    .join(',');
 }
 
 export function auditQuery({ actor, action, from, to }, page, pageSize = 50) {

@@ -29,13 +29,15 @@ public sealed class SystemReportService : ISystemReportService
         var accessed = await _db.CourseAccesses.AsNoTracking().Where(a => a.LastAccessAt >= since).Select(a => a.UserId).Distinct().ToListAsync(ct);
         var active = users.Where(u => u.LastLoginAt >= since).Select(u => u.Id).Union(accessed).ToHashSet();
         var studentIds = users.Where(u => u.Role == Roles.Student).Select(u => u.Id).ToHashSet();
-        var start = now.Date.AddDays(-6);
+        // Cột biểu đồ theo ngày Việt Nam: đăng nhập lúc 6 giờ sáng không bị tính sang hôm trước.
+        var firstDay = VietnamTime.FromUtc(now).Date.AddDays(-6);
+        var start = VietnamTime.DayStartUtc(firstDay);
         var logins = await _db.AuditLogs.AsNoTracking()
             .Where(a => a.At >= start && (a.Action == AuditAction.LoginSuccess || a.Action == AuditAction.LoginFailed))
             .Select(a => new { a.At, a.Action }).ToListAsync(ct);
-        var days = Enumerable.Range(0, 7).Select(i => start.AddDays(i)).Select(d => new DailyLogins(d.ToString("yyyy-MM-dd"),
-            logins.Count(l => l.At.Date == d && l.Action == AuditAction.LoginSuccess),
-            logins.Count(l => l.At.Date == d && l.Action == AuditAction.LoginFailed))).ToList();
+        var days = Enumerable.Range(0, 7).Select(i => firstDay.AddDays(i)).Select(d => new DailyLogins(d.ToString("yyyy-MM-dd"),
+            logins.Count(l => VietnamTime.FromUtc(l.At).Date == d && l.Action == AuditAction.LoginSuccess),
+            logins.Count(l => VietnamTime.FromUtc(l.At).Date == d && l.Action == AuditAction.LoginFailed))).ToList();
         var recent = await _db.AuditLogs.AsNoTracking().OrderByDescending(a => a.At).ThenByDescending(a => a.Id).Take(8).ToListAsync(ct);
         return new(users.Count, users.Count(u => u.IsLocked), users.Count(u => u.MustChangePassword), roles,
             courses.Count(c => c.DeletedAt == null && !c.IsHidden), courses.Count(c => c.DeletedAt == null && c.IsHidden),
@@ -54,8 +56,8 @@ public sealed class SystemReportService : ISystemReportService
         if (who.Length > 0) q = q.Where(a => a.ActorName.ToLower().Contains(who) || a.Detail.ToLower().Contains(who));
         var act = action?.Trim() ?? "";
         if (act.Length > 0) q = act.Contains('.') ? q.Where(a => a.Action == act) : q.Where(a => a.Action.StartsWith(act + "."));
-        if (from is DateTime f) { var start = DateTime.SpecifyKind(f.Date, DateTimeKind.Utc); q = q.Where(a => a.At >= start); }
-        if (to is DateTime t) { var end = DateTime.SpecifyKind(t.Date.AddDays(1), DateTimeKind.Utc); q = q.Where(a => a.At < end); }
+        if (from is DateTime f) { var start = VietnamTime.DayStartUtc(f); q = q.Where(a => a.At >= start); }
+        if (to is DateTime t) { var end = VietnamTime.DayStartUtc(t.Date.AddDays(1)); q = q.Where(a => a.At < end); }
         var total = await q.CountAsync(ct);
         var items = await q.OrderByDescending(a => a.At).ThenByDescending(a => a.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
         var actions = typeof(AuditAction).GetFields().Select(x => (string)x.GetRawConstantValue()!).ToList();

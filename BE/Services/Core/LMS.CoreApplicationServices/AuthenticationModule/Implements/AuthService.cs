@@ -43,6 +43,7 @@ public sealed class AuthService : IAuthService
         if (password.Length < 8 || password.Length > 128) throw new AppException(400, "Mật khẩu cần từ 8 đến 128 ký tự");
         if (await _db.Users.AnyAsync(u => u.Username == username, ct)) throw new AppException(409, "Tên đăng nhập đã tồn tại");
         var email = ProfileValidation.NormalizeEmail(request.Email);
+        await ProfileValidation.RequireEmailFreeAsync(_db, email, null, ct);
         var user = new User { Username = username, FullName = name, Role = Roles.Student, Email = email };
         user.PasswordHash = _hasher.HashPassword(user, password);
         _db.Users.Add(user);
@@ -75,6 +76,9 @@ public sealed class AuthService : IAuthService
         if (fullName.Length is < 2 or > 100)
             throw new AppException(400, "Họ tên cần từ 2 đến 100 ký tự");
         var email = ProfileValidation.NormalizeEmail(request.Email);
+        // Chỉ kiểm tra khi đổi email để tài khoản cũ đang trùng vẫn sửa được họ tên.
+        if (!string.Equals(user.Email, email, StringComparison.OrdinalIgnoreCase))
+            await ProfileValidation.RequireEmailFreeAsync(_db, email, userId, ct);
         // The request intentionally exposes only self-editable profile fields.
         user.FullName = fullName;
         user.Email = email;

@@ -14,9 +14,9 @@ public static class DemoSeeder
         var hasher = new PasswordHasher<User>();
         foreach (var (username, role, name) in new[]
         {
-            ("lecturer", Roles.Lecturer, "Giảng viên Development"),
-            ("student", Roles.Student, "Sinh viên Development"),
-            ("admin", Roles.Admin, "Quản trị Development")
+            ("lecturer", Roles.Lecturer, "Giảng viên Demo"),
+            ("student", Roles.Student, "Sinh viên Demo"),
+            ("admin", Roles.Admin, "Quản trị Demo")
         })
         {
             var user = new User { Username = username, Role = role, FullName = name };

@@ -63,6 +63,12 @@ public sealed class AssignmentService : IAssignmentService
         if (topicId is int id && !await _db.Topics.AnyAsync(t => t.Id == id && t.CourseId == courseId, ct))
             throw new AppException(400, "Topic không thuộc Course");
     }
+    /// <summary>Bài tập thuộc chủ đề ẩn hoặc đang khóa: sinh viên không xem, nộp hay gỡ bài được.</summary>
+    private async Task RequireTopicOpenAsync(Assignment a, int studentId, int statusCode, CancellationToken ct)
+    {
+        if (a.TopicId is int topicId && (await TopicAccess.LockedForStudentAsync(_db, a.CourseId, studentId, Now, ct)).TryGetValue(topicId, out var reason))
+            throw new AppException(statusCode, TopicAccess.Message(reason));
+    }
     private static void Apply(Assignment a, AssignmentRequest r)
     {
         a.TopicId = r.TopicId; a.Title = r.Title.Trim(); a.Description = r.Description?.Trim() ?? "";
@@ -103,6 +109,7 @@ public sealed class AssignmentService : IAssignmentService
         var a = await _db.Assignments.AsNoTracking().SingleOrDefaultAsync(x => x.Id == assignmentId, ct) ?? throw new AppException(404, "Không tìm thấy bài tập");
         await _courses.RequireMemberAsync(a.CourseId, userId, role, ct);
         if (role != Roles.Student) return (await ListAsync(a.CourseId, userId, role, ct)).Single(x => x.Id == assignmentId);
+        await RequireTopicOpenAsync(a, userId, 403, ct);
         var mine = await _db.AssignmentSubmissions.AsNoTracking().Include(s => s.Files).Include(s => s.Student)
             .SingleOrDefaultAsync(s => s.AssignmentId == assignmentId && s.StudentId == userId, ct);
         return Map(a, mine: mine, forStudent: true);
@@ -118,7 +125,7 @@ public sealed class AssignmentService : IAssignmentService
         _db.Assignments.Add(a);
         await _db.SaveChangesAsync(ct);
         await Notifier.ForCourseStudentsAsync(_db, a.CourseId, NotificationType.Assignment, a.Id,
-            $"Bài tập mới: {a.Title} – hạn nộp {a.DueAt.AddHours(7):HH:mm dd/MM}", Now, ct);
+            $"Bài tập mới: {a.Title} – hạn nộp {VietnamTime.FromUtc(a.DueAt):HH:mm dd/MM}", Now, ct, a.TopicId);
         await _db.SaveChangesAsync(ct);
         return Map(a);
     }
@@ -156,8 +163,7 @@ public sealed class AssignmentService : IAssignmentService
         var existing = await _db.AssignmentSubmissions.Include(s => s.Files).Include(s => s.Student)
             .SingleOrDefaultAsync(s => s.AssignmentId == a.Id && s.StudentId == studentId, ct);
         if (BlockedReason(a, existing) is string reason) throw new AppException(409, reason);
-        if (a.TopicId is int topicId && (await TopicAccess.LockedForStudentAsync(_db, a.CourseId, studentId, Now, ct)).ContainsKey(topicId))
-            throw new AppException(409, "Chủ đề của bài tập chưa mở");
+        await RequireTopicOpenAsync(a, studentId, 409, ct);
         text = text?.Trim() ?? "";
         files ??= [];
         if (!a.AllowText && text.Length > 0) throw new AppException(400, "Bài tập này không nhận nộp dạng văn bản");
@@ -224,6 +230,7 @@ public sealed class AssignmentService : IAssignmentService
         var existing = await _db.AssignmentSubmissions.Include(s => s.Files)
             .SingleOrDefaultAsync(s => s.AssignmentId == a.Id && s.StudentId == studentId, ct) ?? throw new AppException(404, "Chưa có bài nộp");
         if (BlockedReason(a, existing) is string reason) throw new AppException(409, reason);
+        await RequireTopicOpenAsync(a, studentId, 409, ct);
         var files = existing.Files.ToList();
         _db.SubmissionFiles.RemoveRange(files);
         _db.AssignmentSubmissions.Remove(existing);

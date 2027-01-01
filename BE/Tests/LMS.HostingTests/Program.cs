@@ -81,7 +81,7 @@ internal static class HostingEntry
         {
             ["ASPNETCORE_ENVIRONMENT"] = environment, ["DOTNET_ENVIRONMENT"] = environment,
             ["DotEnv__Enabled"] = "false",
-            ["Database__Provider"] = "Sqlite", ["Database__AutoMigrate"] = environment == "Development" ? "true" : "false",
+            ["Auth__AllowSelfRegistration"] = "true", ["Database__Provider"] = "Sqlite", ["Database__AutoMigrate"] = environment == "Development" ? "true" : "false",
             ["ConnectionStrings__Sqlite"] = "Data Source=" + Path.Combine(scenarioRoot, "test.sqlite"),
             ["ConnectionStrings__LmsDb"] = "", ["Storage__RootPath"] = Path.Combine(scenarioRoot, "Uploads"),
             ["Jwt__Key"] = Convert.ToHexString(RandomNumberGenerator.GetBytes(48)),
@@ -114,6 +114,7 @@ internal static class HostingEntry
     private static async Task ProductionReadiness()
     {
         var settings = Settings("production", "Production");
+        settings["Auth__AllowSelfRegistration"] = null; // không đặt gì: tài khoản do quản trị viên cấp
         var path = new SqliteConnectionStringBuilder(settings["ConnectionStrings__Sqlite"]).DataSource;
         await using (var connection = new SqliteConnection(settings["ConnectionStrings__Sqlite"]))
         {
@@ -131,6 +132,9 @@ internal static class HostingEntry
             Check(health.Headers.GetValues("X-Content-Type-Options").Single() == "nosniff" && health.Headers.CacheControl?.NoStore == true, "production security and cache headers");
             var body = JsonNode.Parse(await health.Content.ReadAsStringAsync())!;
             Check(body["aiMode"] is null && !body["aiEnabled"]!.GetValue<bool>(), "production health omits development AI mode");
+            Check(!body["selfRegistration"]!.GetValue<bool>(), "self-registration is off by default");
+            using var register = await client.PostAsJsonAsync("/api/auth/register", new { username = "tu_dang_ky", fullName = "Tự Đăng Ký", password = "Password123" });
+            Check(register.StatusCode == HttpStatusCode.Forbidden, "register endpoint rejects students by default");
             using var ready = await client.GetAsync("/api/health/ready");
             Check(ready.StatusCode == HttpStatusCode.ServiceUnavailable, "production pending migrations report not ready");
             using var swagger = await client.GetAsync("/swagger/index.html");

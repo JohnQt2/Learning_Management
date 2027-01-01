@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { formatTime, NOTIFICATION_TABS } from '../utils.js';
 
@@ -6,6 +6,7 @@ import { formatTime, NOTIFICATION_TABS } from '../utils.js';
 export function NotificationBell({ token, onOpenCourse }) {
   const [data, setData] = useState({ unreadCount: 0, items: [] });
   const [open, setOpen] = useState(false);
+  const box = useRef(null);
   async function load() {
     try {
       setData(await api('/api/me/notifications', { token }));
@@ -19,6 +20,23 @@ export function NotificationBell({ token, onOpenCourse }) {
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
+  // Bấm ra ngoài, nhấn Esc hoặc chuyển trang thì đóng bảng thông báo.
+  useEffect(() => {
+    if (!open) return undefined;
+    const outside = event => {
+      if (!box.current?.contains(event.target)) setOpen(false);
+    };
+    const escape = event => event.key === 'Escape' && setOpen(false);
+    const close = () => setOpen(false);
+    document.addEventListener('mousedown', outside);
+    document.addEventListener('keydown', escape);
+    window.addEventListener('hashchange', close);
+    return () => {
+      document.removeEventListener('mousedown', outside);
+      document.removeEventListener('keydown', escape);
+      window.removeEventListener('hashchange', close);
+    };
+  }, [open]);
   async function markAll() {
     await api('/api/me/notifications/read', { token, method: 'POST', body: { ids: null } });
     load();
@@ -31,7 +49,7 @@ export function NotificationBell({ token, onOpenCourse }) {
     if (item.courseId && onOpenCourse) onOpenCourse(item.courseId, NOTIFICATION_TABS[item.type] || 'content');
   }
   return (
-    <div className="bell">
+    <div className="bell" ref={box}>
       <button
         className="btn outline"
         aria-expanded={open}

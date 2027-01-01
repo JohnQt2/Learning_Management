@@ -76,7 +76,7 @@ app.MapGet("/api/health", () => Results.Ok(new
     aiEnabled = aiMode.Equals("Gemini", StringComparison.OrdinalIgnoreCase) &&
         !string.IsNullOrWhiteSpace(app.Configuration["Ai:GeminiApiKey"]),
     aiMode = app.Environment.IsDevelopment() ? aiMode : null,
-    selfRegistration = app.Configuration.GetValue("Auth:AllowSelfRegistration", true)
+    selfRegistration = app.Configuration.GetValue("Auth:AllowSelfRegistration", false)
 }));
 app.MapGet("/api/health/ready", async (LmsDbContext db, CancellationToken ct) =>
 {

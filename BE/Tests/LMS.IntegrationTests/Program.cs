@@ -29,7 +29,7 @@ internal static class IntegrationEntry
         var jwtKey = Convert.ToHexString(RandomNumberGenerator.GetBytes(48));
         var settings = new Dictionary<string, string?>
         {
-            ["ASPNETCORE_ENVIRONMENT"] = "Development", ["Database__Provider"] = "Sqlite",
+            ["ASPNETCORE_ENVIRONMENT"] = "Development", ["Auth__AllowSelfRegistration"] = "true", ["Database__Provider"] = "Sqlite",
             ["DotEnv__Enabled"] = "false",
             ["Database__AutoMigrate"] = "true", ["ConnectionStrings__Sqlite"] = "Data Source=" + Path.Combine(directory, "test.sqlite"),
             ["Storage__RootPath"] = Path.Combine(directory, "Uploads"), ["Demo__Seed"] = "true", ["Demo__Password"] = password,
